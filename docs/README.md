@@ -8,7 +8,7 @@
 | [runbooks/](runbooks/) | 運用手順書（作業ごと。[デプロイとロールバック](runbooks/deploy-and-rollback.md)・[本番サーバーの準備](runbooks/production-server-setup.md)・[バックアップと復元](runbooks/backup-restore.md)・[ユーザーとテナント](runbooks/users-and-tenants.md)・[よくある操作](runbooks/common-operations.md)・[レシートの OCR サービス](runbooks/receipt-ocr.md)） | 人 |
 | [incidents/](incidents/) | 障害のふりかえり（`YYYY-MM-DD-<概要>.md`） | 人 |
 | [automation/](automation/) | 自動化するルーティンの手順 | 人（エージェントに変えさせない） |
-| [tasks/](tasks/) | 残っている作業・不具合・要望（[task.md](tasks/task.md)） | 人・エージェント |
+| [tasks/](tasks/) | 残っている作業・不具合・要望（`task.md` はローカル管理で git 管理外） | 人・エージェント |
 | [images/](images/) | readme などで使う画像 | 人 |
 
 - まだ中身のないフォルダには、フォルダを git に残すための `.gitkeep` を置いている。中身ができても消さなくてよい。
