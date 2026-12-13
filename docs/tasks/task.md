@@ -5,7 +5,7 @@
 
 ## 1. 不具合
 
-readme とコードの突き合わせ（2026-10）で見つかったもの。
+readme とコードの突き合わせ（2026-10）で見つかったもの。2026-12-13 の点検で、下の 8 件がどれもまだ残っていることを確かめた。
 
 - [ ] **仕訳テンプレートの画面で科目を読み込めない**
   - `app/web/src/app/journal-templates/page.tsx` が、存在しない `/api/masters/accounts` を呼んでいる（`/api/accounts` に直す）。仕訳帳から雛形を呼び出す操作も無い。
@@ -24,7 +24,24 @@ readme とコードの突き合わせ（2026-10）で見つかったもの。
 - [ ] **使っていない残り物**
   - スキーマの `RecurringSuggestionDismissal`（`recurring_suggestion_dismissals`）と `BankAccount.role`、借入金管理の画面の「資金繰り」という文言、`app/web/sample-data/financials.csv`（廃止した科目×月の CSV の見本）。
 
-## 2. 本番運用の準備
+## 2. 点検で見つかったもの（2026-12-13）
+
+コードと readme・CI・GitHub の設定を突き合わせて見つけたもの。
+
+- [ ] **会計ソフトの連携のトークンを保存していない**
+  - `app/web/src/app/api/integrations/freee/route.ts`・`moneyforward/route.ts` のコールバックに `TODO: DB にトークンを暗号化して保存する` が残っている。下の「既存の会計ソフトとの連携」と一緒に進める。
+- [ ] **CI にモバイルの型チェックが無い**
+  - CI のジョブは web・ocr・migrate-check・e2e。`app/mobile` の `npm run typecheck`（`tsc --noEmit`）を足す。
+- [ ] **`.env.example` に無い環境変数**
+  - コードは読むが `platform/.env.example` にも compose・Dockerfile にも無い：OCR の `OCR_CONCURRENCY`・`OCR_ENHANCE`・`OCR_MAX_BYTES`・`OCR_MAX_SIDE`・`OCR_PORT`・`OCR_QUEUE_SECONDS`・`OCR_THREADS`・`OCR_TIMEOUT_SECONDS`、Web の `BANK_SYNC_PROVIDER`・`OIDC_DISPLAY_NAME`・`OIDC_SCOPE`。既定値で動くものも、説明のために足す。
+- [ ] **依存パッケージの更新の通知を有効にする**
+  - GitHub の Dependabot alerts が無効。有効にするか、CI に依存の点検を足す。
+- [ ] **設定の各タブのレイアウトをアプリの画面にそろえる**（手元のメモ `work.md` から）
+  - 同じメモの「部門担当のタブを消す」と「表示名の変更と監査ログへの表示」は実装済み。
+- [ ] **家計に絞ったデータの構成と仕様の見直し**（手元のメモ `work.md` から）
+  - 今表示している項目に要るデータと構成を確かめ直し、共通にできるところをまとめて、追加と改修をしやすい構成にする。大きな作業なので、先に設計を `docs/design/` に書く。
+
+## 3. 本番運用の準備
 
 - [ ] **自動デプロイを有効にする**
   - 本番サーバーと GitHub Secrets を用意する（[runbooks/production-server-setup.md](../runbooks/production-server-setup.md)）。
@@ -33,14 +50,14 @@ readme とコードの突き合わせ（2026-10）で見つかったもの。
 - [ ] **Blue/Green デプロイ**など、止めずに入れ替える仕組み。
 - [ ] **マネージド PostgreSQL**（接続のプーリングを含む）への移行。
 
-## 3. 手作業での確認
+## 4. 手作業での確認
 
 ときどき、次の確認を通す（CI では結合テストを流していない）。手順は readme の「開発でよく使うコマンド」と同じ。
 
 - 使い捨ての DB（例：`docker run -p 55432:5432 postgres:16-alpine`）に `prisma migrate deploy` と `npm run db:seed` を流し、`DATABASE_URL` をそこに向けて `npm run test:integration` を通す。
 - `npm run build` のあと `npm run start` で起動し、`npm run e2e`（初回は `npm run e2e:install`）を通す。画面を変えたら `npm run screenshot` で `docs/images/dashboard.png` を撮り直す。
 
-## 4. 将来の機能
+## 5. 将来の機能
 
 - [ ] **実際の銀行との連携**：`app/web/src/lib/ledger/banksync.ts` の取得先を、口座アグリゲーションの事業者（Plaid・Moneytree LINK など）の実装に差し替える。認証情報・契約が要る。今はモックと CSV の取り込みで代わりにしている。
 - [ ] **有料の AI 科目変換**：[design/account-conversion-system.md](../design/account-conversion-system.md) の Phase 6（料金・キャッシュ・PDF の報告書）。テーブル（`ai_conversion_results`・`ai_conversion_usages`）だけがある。
