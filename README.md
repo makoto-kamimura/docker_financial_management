@@ -1007,7 +1007,7 @@ freee・マネーフォワード（OAuth 2.0）とオープンバンキングと
 
 | レイヤ | 技術 |
 |---|---|
-| Web・API | Next.js 15（App Router / Route Handlers）・React 19・TypeScript |
+| Web・API | Next.js 16（App Router / Route Handlers）・React 19・TypeScript |
 | DB | PostgreSQL 16 + Prisma 7 |
 | キャッシュ・レート制限 | Redis 7 |
 | モバイル | Expo SDK 58・React Native 0.88 |
