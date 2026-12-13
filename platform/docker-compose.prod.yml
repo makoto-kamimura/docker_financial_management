@@ -103,7 +103,7 @@ services:
 
   # 期限切れのセッションと多要素認証のチャレンジを毎日 02:00 に削除する cron コンテナ
   session-cleanup:
-    image: alpine:3.20
+    image: alpine:3.24
     restart: always
     environment:
       CLEANUP_SERVICE_KEY: ${CLEANUP_SERVICE_KEY:?CLEANUP_SERVICE_KEY を .env に設定してください}
