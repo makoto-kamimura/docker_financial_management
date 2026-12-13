@@ -1007,7 +1007,7 @@ freee・マネーフォワード（OAuth 2.0）とオープンバンキングと
 
 | レイヤ | 技術 |
 |---|---|
-| Web・API | Next.js 15（App Router / Route Handlers）・React 19・TypeScript |
+| Web・API | Next.js 16（App Router / Route Handlers）・React 19・TypeScript |
 | DB | PostgreSQL 16 + Prisma 7 |
 | キャッシュ・レート制限 | Redis 7 |
 | モバイル | Expo SDK 58・React Native 0.88 |
@@ -1217,10 +1217,14 @@ npm run typecheck && npm run format:check
 
 | ワークフロー | きっかけ | 内容 |
 |---|---|---|
-| CI（`ci.yml`） | `main` への push、すべての PR | `web`：`prisma generate` → 整形 → lint → 型 → 単体テスト → ビルド。`migrate-check`：PostgreSQL にマイグレーションを適用する。`e2e`：初期データを入れてビルドし、Playwright を実行する |
+| CI（`ci.yml`） | `main` への push、すべての PR | `web`：`prisma generate` → 整形 → lint → 型 → 単体テスト → ビルド。`migrate-check`：PostgreSQL にマイグレーションを適用する。`ocr`：レシートの OCR サービスの pytest。`e2e`：初期データを入れてビルドし、Playwright を実行する |
 | CD（`cd.yml`） | 手動（`workflow_dispatch`）だけ。デプロイ先と Secrets が決まるまで、ワークフローを無効にしてある | イメージをビルドして GHCR に push し、SSH で本番サーバーの compose を更新する（`--env-file .env`）。ヘルスチェックに失敗したら、直前のイメージに戻す（マイグレーションの失敗では戻さずに止まる）。結果をメールで知らせる |
 
 設計は [docs/design/cicd.md](docs/design/cicd.md) と [docs/design/deploy.md](docs/design/deploy.md)、手順は [docs/runbooks/deploy-and-rollback.md](docs/runbooks/deploy-and-rollback.md) にまとめている。
+
+AI エージェントの PR（ブランチ `claude/`）には、`automation-guard`（`automation-guard.yml`）も動く。認証・スキーマ・依存・`platform/`・`.github/`・`docs/automation/` などに触れていたら落とす（`pull_request_target` で `main` の定義のまま動かし、PR のコードは取り出さない）。
+
+不具合・要望は GitHub の Issue で受け付ける（`.github/ISSUE_TEMPLATE/` のテンプレートを使う）。運用者が Issue にラベル `ai-fix` を付けるか、所有者が自分で Issue を立てると、Claude Code のルーティンが内容を分析し、仕様と違う動作や仕様にない要望なら修正の下書きの PR を作る（仕様どおりの動作などはコメントで答える）。マージは運用者が行う。手順は [docs/automation/](docs/automation/README.md) にある。脆弱性は Issue に書かず、GitHub の非公開の報告（Security → Report a vulnerability）で送ってほしい（ルーティンは脆弱性と読める Issue には何も書かない）。
 
 ## 19. 認証の実装
 
@@ -1532,6 +1536,7 @@ npm run typecheck && npm run format:check
 | `tax_settings` | taxYear, taxationType, simplifiedRate | `[tenantId, taxYear]` 一意。課税方式の正 |
 | `tax_return_inputs` | taxYear, inputs（JSON） | `[tenantId, taxYear]` 一意。控除・確定申告のページの入力（家族・上書きした値・やることのチェックなど。`src/lib/tax/inputs.ts` で検証） |
 | `tax_rule_overrides` | taxYear, values（JSON） | `[tenantId, taxYear]` 一意。所得税・住民税の控除額などの、既定値から変えた項目（項目の path → 値） |
+| `tax_documents` | taxYear, docId, fileName, savedName, mimeType, fileType, fileSize, uploadedAt | 控除・確定申告の証明書（源泉徴収票・控除証明書など）の画像・PDF。`docId` は必要な書類の id |
 | `accrued_revenues` / `accrued_expenses` | description, amount, accrualDate, accountId, fiscalYear, status | |
 
 ### 21.8 法人のガバナンス
@@ -1629,6 +1634,8 @@ npm run typecheck && npm run format:check
 | GET / DELETE | `/actuals/drafts/[id]` | V / E |
 | POST | `/actuals/drafts/[id]/read`（読み取れなかった仮を読み取り直す） | E |
 | POST | `/imports`（`?target=cash\|bank\|card&accountId=`） | E |
+| GET | `/imports/coverage`（`?target=bank\|card&accountId=`。CSV の取り込みと自動取得で入った明細の期間） | V |
+| GET / PUT | `/imports/mapping`（口座・カードごとに覚えた CSV の読み方。GET は `?target=&accountId=`、PUT は `{ target, accountId, mapping }`、`mapping` が `null` なら忘れる） | V / E |
 | GET | `/ledger/unassigned`（`?includeAssigned=1` で割り当て済みも） | V |
 | GET | `/ledger/history`（`?kind=CASH\|BANK\|CARD&accountId=&status=&categoryAccountId=&businessOnly=&limit=&offset=`） | V |
 | POST | `/ledger/auto-process`（`?reset=1` で科目を付け直す） | E |
@@ -1649,6 +1656,7 @@ npm run typecheck && npm run format:check
 | GET | `/budgets/history` `/budgets/allocation-guide` `/budgets/allocation-suggest` | V |
 | POST | `/budgets/allocation-apply` | E |
 | GET | `/budgets/variance` | V |
+| GET | `/budgets/estimate`（前の 3 か月の実績の平均から作る予算案） | V |
 | GET / POST | `/budget-items` | V / E |
 | DELETE | `/budget-items/[id]` | E |
 | POST / DELETE | `/budgets/confirm` | E / Ad |
@@ -1742,6 +1750,14 @@ npm run typecheck && npm run format:check
 | PUT / DELETE | `/fiscal-years/[id]` | E / Ad |
 | GET / PUT | `/tax-settings` | V / E |
 | GET | `/tax-credit` | V |
+| GET / PUT | `/tax-return`（GET は `?year=&scope=`。帳簿の年合計・入力・制度の値・見込み。`scope=business` は事業所得を決算の数字から下書きする。PUT はその年の入力の保存） | V / E |
+| GET / POST | `/tax-return/documents`（その年の証明書とセルフメディケーションのレシートの一覧 / 証明書のアップロード。multipart：`year`・`docId`・`file`） | V / E |
+| GET | `/tax-return/documents/[id]/file` | V |
+| DELETE | `/tax-return/documents/[id]` | E |
+| PATCH | `/tax-return/self-medication/[id]`（レシートのセルフメディケーション税制の対象の額・品目の修正） | E |
+| GET | `/tax-return/forms`（申告書の転記用 PDF の一覧）・`/tax-return/forms/[form]`（PDF。`?year=&scope=&download=1`） | V |
+| GET / PUT / DELETE | `/tax-rules`（`?year=`。所得税・住民税の控除額などの値。PUT は上書きの置き換え、DELETE は既定値に戻す） | V / E / E |
+| POST | `/tax-rules/copy`（前年の値を、その年の上書きとして写す） | E |
 | GET | `/portal` | Ac |
 | GET / POST | `/officers` `/shareholder-meetings` `/dividends` `/announcements` | V / E |
 | PUT / DELETE | `/officers/[id]` `/shareholder-meetings/[id]` | E |
