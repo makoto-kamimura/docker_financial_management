@@ -30,3 +30,6 @@ platform/db/
 # 証憑のアップロード先（開発で動かしたとき・結合テスト）
 app/web/uploads/
 backups/
+
+# 残タスクの一覧はローカル管理（git 管理外）
+docs/tasks/task.md
