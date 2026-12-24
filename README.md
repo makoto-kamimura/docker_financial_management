@@ -1139,7 +1139,7 @@ docker_financial_management/
 
 **web のイメージと起動処理**
 
-- `web.Dockerfile`（Node.js 22）は、依存関係の取得 → `prisma generate` と `next build` → 実行用、の段階でビルドする（ビルドにはダミーの `DATABASE_URL` を渡す）。lint と型の検査は CI で行うので、イメージのビルドでは飛ばす（`--no-lint`・`SKIP_TYPECHECK=1`）。
+- `web.Dockerfile`（Node.js 22）は、依存関係の取得 → `prisma generate` と `next build` → 実行用、の段階でビルドする（ビルドにはダミーの `DATABASE_URL` を渡す）。lint と型の検査は CI で行うので、イメージのビルドでは飛ばす（型の検査は `SKIP_TYPECHECK=1` で飛ばす。lint は `next build` に含まれない）。
 - `entrypoint.sh` は、途中で止まったマイグレーションを取り消し済みにしたうえで `prisma migrate deploy` を実行し、ユーザーが1人もいなければ `db:seed` を実行してから `next start` を起動する。
 
 ### 18.7 クイックスタート

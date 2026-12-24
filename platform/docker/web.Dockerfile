@@ -19,13 +19,13 @@ RUN npx prisma generate
 # next build 中の PrismaClient 生成に備えたダミー接続文字列（DB へは接続しない）
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
 ENV NEXT_TELEMETRY_DISABLED=1
-# lint と型チェックは CI（web ジョブ）で済ませているので、イメージのビルドでは飛ばす
-# （next build の中で tsc と eslint を全体に走らせると、メモリのピークが重なるため）。
+# 型チェックは CI（web ジョブ）で済ませているので、イメージのビルドでは飛ばす
+# （next build の中で tsc を全体に走らせると、メモリのピークが重なるため）。lint は next build に含まれない。
 ENV SKIP_TYPECHECK=1
 # メモリの上限。足りないときはホストを巻き込まずに、このビルドだけが失敗する
 ENV NODE_OPTIONS=--max-old-space-size=2048
 # .next/cache（ビルドの中間キャッシュ）は実行時に要らないので消す
-RUN npx next build --no-lint && rm -rf .next/cache
+RUN npx next build && rm -rf .next/cache
 
 # 実行
 FROM base AS runner
