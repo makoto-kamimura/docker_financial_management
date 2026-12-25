@@ -6,6 +6,11 @@ import { LoadingSpinner } from "@/components/StateViews";
 import { useActualsScope, useViewMode } from "@/lib/client/use-view-mode";
 import { AutoJournalBook } from "@/components/books/AutoJournalBook";
 import { displayName, type ViewMode } from "@/lib/shared/display-name";
+import {
+  descriptionFromTemplate,
+  linesFromTemplate,
+  type JournalTemplateForInput,
+} from "@/lib/accounting/journal-from-template";
 import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
 
@@ -26,6 +31,7 @@ type JournalDetail = {
   note: string | null;
   account: Account;
 };
+type Template = JournalTemplateForInput & { id: number };
 type Receipt = { id: number; fileName: string; fileUrl: string; fileType: string };
 type JournalEntry = {
   id: number;
@@ -158,6 +164,24 @@ function JournalForm({
   ]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<Template[]>([]);
+
+  // テンプレートは補助なので、読めなくても入力は続けられる
+  useEffect(() => {
+    fetch("/api/journal-templates")
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then(({ data }) => setTemplates(data ?? []))
+      .catch(() => {});
+  }, []);
+
+  function applyTemplate(id: number) {
+    const template = templates.find((t) => t.id === id);
+    if (!template) return;
+    const touched = details.some((d) => d.accountId > 0 || d.amount > 0 || d.note);
+    if (touched && !confirm("入力した明細を、テンプレートの内容に置き換えますか？")) return;
+    setDetails(linesFromTemplate(template));
+    setDesc((prev) => descriptionFromTemplate(prev, template));
+  }
 
   function updateDetail(i: number, field: keyof Detail, val: string | number) {
     setDetails((prev) => prev.map((d, idx) => (idx === i ? { ...d, [field]: val } : d)));
@@ -207,10 +231,11 @@ function JournalForm({
   const debitRows = details.map((d, i) => ({ ...d, idx: i })).filter((d) => d.side === "debit");
   const creditRows = details.map((d, i) => ({ ...d, idx: i })).filter((d) => d.side === "credit");
 
-  const acctOptions = (side: "debit" | "credit") => {
+  // テンプレートから入れた科目は、区分の候補に無いもの（借入金の返済の借方など）でも出す
+  const acctOptions = (side: "debit" | "credit", selectedId: number) => {
     const cats =
       side === "debit" ? ["EXPENSE", "COGS", "ASSET"] : ["REVENUE", "LIABILITY", "ASSET"];
-    return accounts.filter((a) => cats.includes(a.category));
+    return accounts.filter((a) => cats.includes(a.category) || a.id === selectedId);
   };
 
   return (
@@ -223,6 +248,23 @@ function JournalForm({
           </button>
         </div>
         <div className="p-6 space-y-4">
+          {templates.length > 0 && (
+            <label className="block">
+              <span className="text-xs font-medium text-slate-600">テンプレートから入力</span>
+              <select
+                className="input-field mt-1 w-full"
+                value=""
+                onChange={(e) => applyTemplate(Number(e.target.value))}
+              >
+                <option value="">選ぶと、摘要と明細に入ります</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {/* ヘッダ情報 */}
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -311,7 +353,7 @@ function JournalForm({
                         onChange={(e) => updateDetail(row.idx, "accountId", Number(e.target.value))}
                       >
                         <option value={0}>科目を選択</option>
-                        {acctOptions(row.side).map((a) => (
+                        {acctOptions(row.side, row.accountId).map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.code} {displayName(a, sysMode)}
                           </option>
