@@ -36,8 +36,7 @@ export function AccountNamesSection() {
   // 科目が入っている予算配分ルール（科目名のキーワードと区分で自動で振り分け。予算管理 › 予算配分で変える）
   const [ruleByAccount, setRuleByAccount] = useState<Map<number, string>>(new Map());
 
-  const load = () => {
-    setLoading(true);
+  const fetchNames = () => {
     Promise.all([
       fetch("/api/accounts").then((r) => r.json()),
       fetch("/api/allocation-rules")
@@ -55,8 +54,14 @@ export function AccountNamesSection() {
     });
   };
   useEffect(() => {
-    load();
+    fetchNames();
   }, []);
+
+  // 保存のあとの読み直し
+  const load = () => {
+    setLoading(true);
+    fetchNames();
+  };
 
   const setField = (id: number, key: keyof NameEdit, value: string) => {
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, [key]: value } : r)));

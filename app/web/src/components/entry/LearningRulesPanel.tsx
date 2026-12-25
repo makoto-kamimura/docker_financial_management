@@ -7,7 +7,7 @@
 // ルールは事業利用も持てる（指定しない / 事業・按分 / 事業でない）。指定しないルールは、明細の事業利用を変えない。
 // ルールは当てる明細の向き（両方 / 入金 / 出金）を持つ。同じ摘要でも入金と出金で別の科目にできる。
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { SectionLead, TermDetails } from "@/components/Explain";
@@ -15,6 +15,7 @@ import { ENTRY_HELP, LEARNING_RULE_TERMS } from "@/lib/shared/help-texts";
 import { displayName, type ViewMode } from "@/lib/shared/display-name";
 import type { Account } from "@/components/entry/types";
 import { BUSINESS_USE_LABEL, isValidBusinessRatio } from "@/lib/shared/business-use";
+import { useChanged } from "@/lib/client/use-changed";
 
 type RuleAccount = {
   id: number;
@@ -102,11 +103,10 @@ export function LearningRulesPanel({
   });
 
   // サーバーの一覧が来たら、編集中の内容を置き換える（読み込み直後と保存の後）
-  useEffect(() => {
-    if (!data) return;
+  if (useChanged(data) && data) {
     setRules(data.map(toEdit));
     setRemovedIds([]);
-  }, [data]);
+  }
 
   const setField = (
     index: number,

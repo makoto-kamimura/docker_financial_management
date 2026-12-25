@@ -6,7 +6,7 @@
 // はじめての予算の確定（前月も当月も実績が無い）のときに、「予算の確定」タブ（BudgetConfirmPanel）で
 // 予算の月に固定して使う。
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadingSpinner } from "@/components/StateViews";
 import { SectionLead } from "@/components/Explain";
@@ -15,6 +15,7 @@ import { planAllocationApply, type AssignmentSource } from "@/lib/shared/allocat
 import { yen } from "@/lib/common/format";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
+import { useChanged } from "@/lib/client/use-changed";
 
 // 配分ルールのメンバー科目（自動の振り分け＋手動の割り当てを解決したもの）
 type MemberAccount = {
@@ -104,12 +105,11 @@ export function AllocationSuggestSection({
     enabled: scope !== null && (basis !== "manual" || committedIncome !== null),
   });
 
-  useEffect(() => {
-    if (!data) return;
+  if (useChanged(data) && data) {
     const next: Record<number, string> = {};
     for (const item of data.items) next[item.rule.id] = String(item.recommended);
     setAmounts(next);
-  }, [data]);
+  }
 
   // ルールごとの反映の計画（予算が入っている科目は残し、残りを未設定の科目へ按分）
   const plans = new Map(

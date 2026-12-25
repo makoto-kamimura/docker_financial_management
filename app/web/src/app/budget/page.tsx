@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Home, CreditCard } from "lucide-react";
 import { Modal } from "@/components/Modal";
@@ -30,6 +30,7 @@ import {
   type BudgetCellItem,
 } from "@/lib/shared/budget-cell-detail";
 import { amountText, yen } from "@/lib/common/format";
+import { useChanged } from "@/lib/client/use-changed";
 
 type AccountRef = {
   id: number;
@@ -182,7 +183,7 @@ function BudgetContent() {
   // 4 月始まりで判定すると 1〜3 月に表と「適正額」「履歴」「セル登録」の年度がずれる。
   // 対象年度は左のメニューで選ぶ（全画面で共通）。変わったら履歴は 1 ページ目に戻す
   const year = useFiscalYear();
-  useEffect(() => setHistOffset(0), [year]);
+  if (useChanged(year)) setHistOffset(0);
 
   const { data, isLoading } = useQuery({
     queryKey: ["budgets", year, scope],

@@ -19,6 +19,7 @@ import {
 } from "@/lib/shared/tax-rules";
 import { Notice } from "@/components/ui";
 import { SaveNotice, SectionCard, type SaveMessage } from "@/components/SectionCard";
+import { useChanged } from "@/lib/client/use-changed";
 
 type Payload = {
   year: number;
@@ -52,8 +53,8 @@ export function IncomeTaxRulesSection() {
     setValues(valuesOf(p.rules));
   }, []);
 
+  if (useChanged(year)) setMsg(null);
   useEffect(() => {
-    setMsg(null);
     fetch(`/api/tax-rules?year=${year}`)
       .then((r) => r.json())
       .then(({ data }) => data && apply(data));

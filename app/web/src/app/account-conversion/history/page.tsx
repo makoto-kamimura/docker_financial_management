@@ -59,10 +59,7 @@ function AccountConversionHistoryInner() {
   }, []);
 
   useEffect(() => {
-    if (!selectedId) {
-      setDetail(null);
-      return;
-    }
+    if (!selectedId) return; // 履歴が無いとき（detail は最初の null のまま）
     fetch(`/api/account-conversion/history/${selectedId}`)
       .then((r) => r.json())
       .then((res) => setDetail(res.data ?? null));

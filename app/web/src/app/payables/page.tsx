@@ -33,20 +33,22 @@ function isOverdue(p: Payable) {
   return p.status === "open" && new Date(p.dueDate) < new Date();
 }
 
+/** 今日から days 日後の日付（YYYY-MM-DD） */
+const dateAfter = (days: number) =>
+  new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
 // ── 新規登録モーダル ──────────────────────────────────────────────────────
 function NewPayableModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
-  const due30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     supplierName: "",
     description: "",
     amount: 0,
     taxAmount: 0,
-    issueDate: today,
-    dueDate: due30,
+    issueDate: dateAfter(0),
+    dueDate: dateAfter(30),
     note: "",
-  });
+  }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

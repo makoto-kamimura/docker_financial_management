@@ -17,6 +17,15 @@ type Identities = {
   login_method: "pwd" | "sso";
 };
 
+/** 連携から戻ってきたとき（?sso=linked / ?sso_error=…）の結果。戻ってきたのでなければ null */
+function readLinkResult(): SaveMessage {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  if (!q.has("sso") && !q.has("sso_error")) return null;
+  const err = ssoErrorMessage(q.get("sso_error"), "link", "SSO");
+  return err ? { ok: false, text: err } : { ok: true, text: SSO_COPY.linked };
+}
+
 export function SsoSection() {
   const qc = useQueryClient();
   const { data: ids } = useQuery({
@@ -26,20 +35,18 @@ export function SsoSection() {
       return res.ok ? res.json() : null;
     },
   });
-  const [msg, setMsg] = useState<SaveMessage>(null);
+  // 最初の描画では何も出さない（ids を読むまで null を返す）ので、サーバーの描画とずれない
+  const [msg, setMsg] = useState<SaveMessage>(readLinkResult);
   const [busy, setBusy] = useState(false);
 
-  // 連携から戻ってきたとき（?sso=linked / ?sso_error=…）の結果を出し、アドレスから消す
+  // 連携の結果の印を、アドレスから消す
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (!q.has("sso") && !q.has("sso_error")) return;
-    const name = ids?.sso_name ?? "SSO";
-    const err = ssoErrorMessage(q.get("sso_error"), "link", name);
-    setMsg(err ? { ok: false, text: err } : { ok: true, text: SSO_COPY.linked });
     q.delete("sso");
     q.delete("sso_error");
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
-  }, [ids?.sso_name]);
+  }, []);
 
   if (!ids?.sso_enabled) return null;
   const name = ids.sso_name || "SSO";

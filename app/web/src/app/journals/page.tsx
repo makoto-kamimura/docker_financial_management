@@ -13,6 +13,7 @@ import {
 } from "@/lib/accounting/journal-from-template";
 import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
+import { useChanged } from "@/lib/client/use-changed";
 
 // ── 型定義 ─────────────────────────────────────────────────────────────
 type Account = {
@@ -475,19 +476,27 @@ function ManualJournalsPage() {
       );
   }, []);
 
+  const fetchEntries = () =>
+    fetch(`/api/journals?year=${year}&month=${month}&limit=100`)
+      .then((r) => r.json())
+      .then(({ data, total: t }) => {
+        setEntries(data ?? []);
+        setTotal(t ?? 0);
+        setLoading(false);
+      });
+
+  // 最初と、年度・月を選び直したときに読み込む
+  if (useChanged(`${year}-${month}`)) setLoading(true);
+  useEffect(() => {
+    void fetchEntries();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [year, month]);
+
+  // 登録・変更のあとの読み直し
   async function load() {
     setLoading(true);
-    const res = await fetch(`/api/journals?year=${year}&month=${month}&limit=100`);
-    const { data, total: t } = await res.json();
-    setEntries(data ?? []);
-    setTotal(t ?? 0);
-    setLoading(false);
+    await fetchEntries();
   }
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    load();
-  }, [year, month]);
 
   async function deleteEntry(id: number) {
     if (!confirm("この仕訳を削除しますか？")) return;

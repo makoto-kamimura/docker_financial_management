@@ -15,7 +15,7 @@
 //   年は左のメニュー、月は上のボタンで選ぶ（lib/client/use-cycle-month.ts）。
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Lock, Plus, RotateCcw, X } from "lucide-react";
 import { LoadingSpinner } from "@/components/StateViews";
@@ -41,6 +41,7 @@ import { Notice } from "@/components/ui";
 import { AllocationSuggestSection } from "@/components/AllocationSuggestSection";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
+import { useChanged } from "@/lib/client/use-changed";
 
 type AccountRef = {
   id: number;
@@ -101,7 +102,7 @@ export function BudgetConfirmPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => setMessage(null), [year, month]);
+  if (useChanged(`${year}-${month}`)) setMessage(null);
 
   const { data: accounts } = useQuery({
     queryKey: ["accounts"],
@@ -160,8 +161,9 @@ export function BudgetConfirmPanel({
   const estimate = estimateMode ? estimateQuery.data : undefined;
 
   // 月・モードが変わったら、差額の扱いを既定に戻す
-  useEffect(() => {
-    if (!data) return;
+  const dataChanged = useChanged(data);
+  const householdChanged = useChanged(household);
+  if (data && (dataChanged || householdChanged)) {
     const target = data.transferTargetId;
     setTransferTargetId(target);
     setTreatments(
@@ -177,7 +179,7 @@ export function BudgetConfirmPanel({
     );
     setOverrides(new Map());
     setAddedIds([]);
-  }, [data, household]);
+  }
 
   const accountById = useMemo(() => new Map((accounts ?? []).map((a) => [a.id, a])), [accounts]);
   const nameOf = (id: number) => {

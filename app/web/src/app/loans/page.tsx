@@ -33,6 +33,7 @@ import { RepayModal } from "@/components/loans/RepayModal";
 import type { AccountRef, AssetRef, BankAccountRef, PendingChange } from "@/components/loans/types";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
+import { useChanged } from "@/lib/client/use-changed";
 
 // ── ページ ──────────────────────────────────────────────────────
 export default function LoansPage() {
@@ -52,9 +53,8 @@ export default function LoansPage() {
 
   // 個人事業主モードは事業利用の借入金・口座・資産だけ
   const scope = useActualsScope();
-  const load = () => {
+  const fetchLoans = () => {
     if (scope === null) return;
-    setLoading(true);
     fetch(withScope("/api/loans", scope))
       .then((r) => r.json())
       .then((j) => {
@@ -79,10 +79,17 @@ export default function LoansPage() {
       .then((j) => setAccounts(j.data ?? []));
   }, []);
   // 表示モードを読んだら、またモードが変わったら読み直す
+  if (useChanged(scope)) setLoading(true);
   useEffect(() => {
-    load();
+    fetchLoans();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
+
+  // 登録・変更のあとの読み直し
+  const load = () => {
+    setLoading(true);
+    fetchLoans();
+  };
 
   return (
     <AppShell>

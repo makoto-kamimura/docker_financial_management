@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SSO_COPY, ssoErrorMessage } from "@/lib/shared/sso-copy";
+import { useQueryParam } from "@/lib/client/use-query-param";
 
 type Step = "credentials" | "mfa";
 
@@ -14,13 +15,11 @@ export default function LoginPage() {
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [sessionExpired, setSessionExpired] = useState(false);
+  const sessionExpired = useQueryParam("sessionExpired") === "1";
   const [sso, setSso] = useState<string | null>(null);
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    setSessionExpired(q.get("sessionExpired") === "1");
-    const ssoError = q.get("sso_error");
+    const ssoError = new URLSearchParams(window.location.search).get("sso_error");
     // SSO が使えるときだけボタンを出す（GET /api/auth/providers）
     void fetch("/api/auth/providers")
       .then((r) => (r.ok ? r.json() : null))

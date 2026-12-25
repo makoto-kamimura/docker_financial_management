@@ -25,10 +25,9 @@ export function useCycleMonth(kind: CycleMonthKind, initialMonth?: string) {
     enabled: !initialMonth,
   });
 
-  useEffect(() => {
-    if (month !== null || initialMonth || latest === undefined) return;
+  if (month === null && !initialMonth && latest !== undefined) {
     setMonth(monthInYear(defaultCycleKey(latest, kind), year));
-  }, [month, initialMonth, latest, kind, year]);
+  }
 
   return { year, month, setMonth };
 }

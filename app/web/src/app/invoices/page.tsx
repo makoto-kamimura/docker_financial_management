@@ -55,8 +55,7 @@ export default function InvoicesPage() {
     lines: [{ description: "", quantity: "1", unitPrice: "", taxRate: "0.10" }],
   });
 
-  const load = () => {
-    setLoading(true);
+  const fetchInvoices = () => {
     fetch("/api/invoices")
       .then((r) => r.json())
       .then((j) => {
@@ -66,8 +65,14 @@ export default function InvoicesPage() {
   };
 
   useEffect(() => {
-    load();
+    fetchInvoices();
   }, []);
+
+  // 登録・変更のあとの読み直し
+  const load = () => {
+    setLoading(true);
+    fetchInvoices();
+  };
 
   const addLine = () =>
     setForm((f) => ({

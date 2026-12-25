@@ -165,11 +165,12 @@ export function CardTransactionsPanel({ view, accountId, initialStatus }: Props)
   });
   const txnsLoaded =
     (accountId !== null || accounts !== undefined) && txnQueries.every((q) => q.data);
+  const updatedKey = txnQueries.map((q) => q.dataUpdatedAt).join(",");
   const txns = useMemo(
     () => (txnsLoaded ? txnQueries.flatMap((q) => q.data ?? []) : undefined),
     // 各カードの取得結果が変わったときだけまとめ直す
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [txnsLoaded, txnQueries.map((q) => q.dataUpdatedAt).join(",")],
+    [txnsLoaded, updatedKey],
   );
 
   const { data: categoryAccounts } = useQuery({

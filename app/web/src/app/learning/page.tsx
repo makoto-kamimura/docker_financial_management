@@ -21,7 +21,9 @@ export default function LearningPage() {
   const [loading, setLoading] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [detail, setDetail] = useState<TopicDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  // 本文を読み終えたトピック。選んだトピックと違う間は読み込み中
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const detailLoading = selectedKey !== null && loadedKey !== selectedKey;
 
   useEffect(() => {
     fetch("/api/learning/topics")
@@ -36,12 +38,13 @@ export default function LearningPage() {
 
   useEffect(() => {
     if (!selectedKey) return;
-    setDetailLoading(true);
+    let cancelled = false; // 読み終える前に別のトピックを選んだら、前の本文は使わない
     fetch(`/api/learning/topics/${selectedKey}`)
       .then((r) => r.json())
       .then((json) => {
+        if (cancelled) return;
         setDetail(json.data ?? null);
-        setDetailLoading(false);
+        setLoadedKey(selectedKey);
       });
     fetch("/api/learning/progress", {
       method: "POST",
@@ -50,6 +53,9 @@ export default function LearningPage() {
     }).then(() => {
       setTopics((list) => list.map((t) => (t.key === selectedKey ? { ...t, read: true } : t)));
     });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedKey]);
 
   return (

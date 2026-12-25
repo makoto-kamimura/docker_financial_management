@@ -5,7 +5,7 @@
 // 計算は lib/shared/tax-estimate.ts、制度の値は設定の「税制設定」（lib/shared/tax-rules.ts ＋上書き）。
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { ErrorBanner, LoadingSpinner } from "@/components/StateViews";
@@ -22,6 +22,7 @@ import { DeductionsTab } from "@/components/tax-return/DeductionsTab";
 import { HousingTab } from "@/components/tax-return/HousingTab";
 import { FurusatoTab } from "@/components/tax-return/FurusatoTab";
 import { ChangesTab, TodoTab } from "@/components/tax-return/GuideTabs";
+import { useChanged } from "@/lib/client/use-changed";
 
 type Tab = "overview" | "family" | "deductions" | "housing" | "furusato" | "changes" | "todo";
 
@@ -56,9 +57,7 @@ export default function TaxReturnPage() {
   });
 
   // 年を変えたとき・保存し直したときは、保存済みの入力から始める
-  useEffect(() => {
-    if (data) setDraft(data.inputs);
-  }, [data]);
+  if (useChanged(data) && data) setDraft(data.inputs);
 
   const estimate = useMemo(
     () => (data && draft ? estimateTax(data.rules, data.year, data.ledger, draft) : null),

@@ -3,7 +3,7 @@
 // 実績管理の「設定」タブの、明細分け（通販の注文）の商品名の学習ルール（商品名のキーワード → 科目）。
 // 商品の科目を付けたときに覚え、注文の取り込みで当てる。長い商品名で覚えたキーワードは、短く直すと似た商品にも当たる。
 // 行ごとに保存する（摘要のルールのような一括保存はしない）。ルールを変えても、付いている商品の科目は変わらない。
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { SectionLead } from "@/components/Explain";
@@ -11,6 +11,7 @@ import { Notice } from "@/components/ui";
 import { displayName, type ViewMode } from "@/lib/shared/display-name";
 import { SHOP_HELP } from "@/lib/shared/help-texts";
 import type { Account } from "@/components/entry/types";
+import { useChanged } from "@/lib/client/use-changed";
 
 type ShopRule = {
   id: number;
@@ -122,7 +123,7 @@ function RuleRow({
   onRemove: () => void;
 }) {
   const [keyword, setKeyword] = useState(rule.keyword);
-  useEffect(() => setKeyword(rule.keyword), [rule.keyword]);
+  if (useChanged(rule.keyword)) setKeyword(rule.keyword);
   const saveKeyword = () => {
     const next = keyword.trim();
     if (next && next !== rule.keyword) onSave({ keyword: next });
