@@ -42,7 +42,7 @@ flowchart TB
 | `web` | アプリの品質ゲート | `npm ci` → `prisma generate` → `format:check` → `lint` → `typecheck` → `test` → `build` |
 | `mobile` | モバイルアプリの整形と型 | `app/mobile` で `npm ci` → `format:check` → `typecheck` |
 | `ocr` | レシートの OCR サービスのテスト | `app/ocr` で `pytest`（PaddleOCR のモデルは使わない） |
-| `migrate-check` | マイグレーションの健全性と結合テスト | PostgreSQL（`postgres:16-alpine`）を起動し `prisma migrate deploy` → `prisma generate` → `test:integration`（初期データは要らない） |
+| `migrate-check` | マイグレーションの健全性と結合テスト | PostgreSQL（`postgres:16.16-alpine3.24`）を起動し `prisma migrate deploy` → `prisma generate` → `test:integration`（初期データは要らない） |
 | `e2e` | 画面の通しテスト | PostgreSQL で `migrate deploy` + `db:seed` → `build` → Playwright（chromium）。レポートを artifact に7日保存 |
 
 ### ポイント

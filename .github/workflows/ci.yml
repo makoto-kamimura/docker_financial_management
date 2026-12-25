@@ -72,7 +72,7 @@ jobs:
         working-directory: app/web
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine3.24
         env:
           POSTGRES_USER: app
           POSTGRES_PASSWORD: app
@@ -106,7 +106,7 @@ jobs:
         working-directory: app/web
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine3.24
         env:
           POSTGRES_USER: app
           POSTGRES_PASSWORD: app
