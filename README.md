@@ -1132,8 +1132,8 @@ docker_financial_management/
 | サービス | イメージ・起動方法 | 役割 |
 |---|---|---|
 | `web` | `platform/docker/web.Dockerfile` でビルド。ポート 3000。証憑はボリューム `uploads_data` | 画面と API。起動時に entrypoint がマイグレーションを適用し、DB が空なら初期データを入れる。`NODE_ENV=production`・`COOKIE_SECURE=false` で動くので、Cookie の名前は `fm_session` |
-| `db` | postgres:16-alpine。ポート 5432。データは `platform/db/`（git 管理外） | データ・セッション |
-| `redis` | redis:7-alpine。ポート 6379。データはボリューム `redis-data` | キャッシュ・レート制限 |
+| `db` | postgres:16.16-alpine3.24。ポート 5432。データは `platform/db/`（git 管理外） | データ・セッション |
+| `redis` | redis:7.4.12-alpine。ポート 6379。データはボリューム `redis-data` | キャッシュ・レート制限 |
 | `session-cleanup` | alpine の crond | 毎日 2:00 に `POST /api/admin/cleanup` を呼び、期限切れのセッションと多要素認証のチャレンジを消す |
 | `ocr` | `platform/docker/ocr.Dockerfile` でビルド（PaddleOCR のモデルはビルド時に取り込む）。ポートは外に出さない。メモリの上限 1GB | レシートの読み取り（無料プラン）。web が `RECEIPT_OCR_URL`（`http://ocr:8000`）で呼ぶ（[20.14節](#2014-レシートの読み取り)） |
 

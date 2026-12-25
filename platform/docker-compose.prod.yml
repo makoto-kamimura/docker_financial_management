@@ -75,7 +75,7 @@ services:
     mem_limit: 1g
 
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine3.24
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -91,7 +91,7 @@ services:
 
   # キャッシュ（決算書・総勘定元帳など）とレート制限。ポートは外に出さない
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     restart: always
     volumes:
       - redis-data:/data
