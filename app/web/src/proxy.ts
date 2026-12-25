@@ -36,7 +36,8 @@ const PROTECTED = [
   "/settings",
   "/admin",
 ];
-export function middleware(req: NextRequest) {
+
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // /api/* の状態変更リクエストは Origin / Sec-Fetch-Site を検証する（CSRF 防御）。

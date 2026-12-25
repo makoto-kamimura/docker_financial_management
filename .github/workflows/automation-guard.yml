@@ -31,7 +31,7 @@ jobs:
             -e '(^|/)Dockerfile$' \
             -e '(^|/)(package\.json|package-lock\.json|requirements[^/]*\.txt)$' \
             -e '^app/web/prisma/' \
-            -e '^app/web/src/middleware\.ts$' \
+            -e '^app/web/src/(proxy|middleware)\.ts$' \
             -e '^app/web/src/lib/server/(auth|authz|crypto-util|mfa-challenge|session-constants|sso[^/]*)\.ts$' \
             -e '^app/web/src/app/api/(auth|billing|tenants)/' \
             || true)"

@@ -1083,7 +1083,7 @@ docker_financial_management/
 │   │   │   ├── hooks/        画面の小さなフック（科目×月の表の横スクロール）
 │   │   │   ├── lib/          業務ロジック・認証・テナント分離・キャッシュ（下の表のフォルダに分ける）
 │   │   │   ├── content/learning/  学習ガイドの本文（Markdown）
-│   │   │   └── middleware.ts ページの保護と CSRF
+│   │   │   └── proxy.ts      ページの保護と CSRF
 │   │   ├── prisma/           schema.prisma・migrations・seed
 │   │   ├── e2e/              Playwright
 │   │   └── scripts/          スクリーンショット・モバイルへの複製・レシートの読み取りの評価
@@ -1254,7 +1254,7 @@ AI エージェントの PR（ブランチ `claude/`）には、`automation-guar
   - PKCE を二重に使う（クライアント ↔ API と、API ↔ 認証サーバー）。`state`・`intent`・結果コードは DB にハッシュだけを保存し、1 回で消す。Web は httpOnly の Cookie（`sso_pkce`、パスは `/auth/sso`、10 分）、モバイルはメモリに `code_verifier` を持つ。モバイルは `expo-web-browser` でアプリ内のブラウザを開き、`kakei://auth/sso`（Expo Go では `exp://…/--/auth/sso`）で戻る。
   - **SSO だけでログインする**（本人が選ぶ）：セッションの `loginMethod`（`pwd` / `sso`）を、リクエストのたびに確かめる。オンにすると、パスワードでのログインを 403 で断り（パスワードを確かめたあと。違えば 401 のまま）、パスワードのセッションはほかの端末のものも含めて無効になる。オンにできるのは、連携済みで SSO でログイン中の人だけ。連携を解除すると外れる。非常用に `OIDC_ALLOW_PASSWORD_FOR_SSO_ONLY=true`。
   - 監査ログ：SSO のログインは `login`（`method:sso`）、ほかに `sso_linked`・`sso_unlinked`・`sso_only_changed`・`login_denied_sso_only`。
-- **ページの保護**：`middleware.ts` が、Cookie のない画面へのアクセスを `/login` に転送する。セッションの有効性は API 側で確かめ、API が 401 を返すと、画面はログインへ戻す。
+- **ページの保護**：`proxy.ts` が、Cookie のない画面へのアクセスを `/login` に転送する。セッションの有効性は API 側で確かめ、API が 401 を返すと、画面はログインへ戻す。
 
 ## 20. 機能ごとの実装方針
 
