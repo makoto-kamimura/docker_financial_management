@@ -65,7 +65,7 @@ jobs:
       - run: python -m pytest -q
 
   migrate-check:
-    name: prisma migrate (validate against PostgreSQL)
+    name: prisma migrate & integration tests (PostgreSQL)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -95,6 +95,8 @@ jobs:
       # マイグレーションが正しく適用できることを検証
       - run: npx prisma migrate deploy
       - run: npx prisma generate
+      # 結合テスト（初期データは要らない。テストが自分のデータを作って消す）
+      - run: npm run test:integration
 
   e2e:
     name: e2e (Playwright)

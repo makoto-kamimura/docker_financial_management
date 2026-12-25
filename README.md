@@ -1188,7 +1188,7 @@ npm run dev           # http://localhost:3000
 ```bash
 npm run format:check && npm run lint && npm run typecheck   # 整形・静的検査・型
 npm test                    # 単体テスト（Vitest）
-npm run test:integration    # 結合テスト（実際の DB を使う。CI では実行しない）
+npm run test:integration    # 結合テスト（実際の DB を使う）
 npm run e2e:install         # 初回だけ。Playwright のブラウザを入れる
 npm run e2e                 # E2E テスト（アプリを起動した状態で）
 npm run sync:mobile         # 共有ロジックをモバイルへ複製する
@@ -1220,7 +1220,7 @@ npm run typecheck && npm run format:check
 
 | ワークフロー | きっかけ | 内容 |
 |---|---|---|
-| CI（`ci.yml`） | `main` への push、すべての PR | `web`：`prisma generate` → 整形 → lint → 型 → 単体テスト → ビルド。`mobile`：整形 → 型。`migrate-check`：PostgreSQL にマイグレーションを適用する。`ocr`：レシートの OCR サービスの pytest。`e2e`：初期データを入れてビルドし、Playwright を実行する |
+| CI（`ci.yml`） | `main` への push、すべての PR | `web`：`prisma generate` → 整形 → lint → 型 → 単体テスト → ビルド。`mobile`：整形 → 型。`migrate-check`：PostgreSQL にマイグレーションを適用し、結合テストを実行する。`ocr`：レシートの OCR サービスの pytest。`e2e`：初期データを入れてビルドし、Playwright を実行する |
 | CD（`cd.yml`） | 手動（`workflow_dispatch`）だけ。デプロイ先と Secrets が決まるまで、ワークフローを無効にしてある | イメージをビルドして GHCR に push し、SSH で本番サーバーの compose を更新する（`--env-file .env`）。ヘルスチェックに失敗したら、直前のイメージに戻す（マイグレーションの失敗では戻さずに止まる）。結果をメールで知らせる |
 
 設計は [docs/design/cicd.md](docs/design/cicd.md) と [docs/design/deploy.md](docs/design/deploy.md)、手順は [docs/runbooks/deploy-and-rollback.md](docs/runbooks/deploy-and-rollback.md) にまとめている。
@@ -1818,7 +1818,7 @@ AI エージェントの PR（ブランチ `claude/`）には、`automation-guar
 | 種類 | 置き場所 | 実行 |
 |---|---|---|
 | 単体 | `src/**/*.test.ts`（Vitest） | `npm test`。CI で実行する |
-| 結合 | `src/**/*.integration.test.ts`（Vitest。実際の DB を使う） | `npm run test:integration`。CI では実行しない（ときどき手で流す） |
+| 結合 | `src/**/*.integration.test.ts`（Vitest。実際の DB を使う） | `npm run test:integration`（CI では `migrate-check` で実行する） |
 | E2E | `e2e/`（Playwright） | `npm run e2e`。CI で、初期データを入れたアプリに対して実行する |
 
 CI はほかに、整形・lint・型・ビルドと、PostgreSQL へのマイグレーションの適用を確かめる（[18.8節](#188-cicd)）。

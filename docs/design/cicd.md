@@ -12,7 +12,7 @@ flowchart TB
   subgraph ci["CI（.github/workflows/ci.yml）PR / push(main)"]
     web["web<br/>prisma generate → format:check → lint<br/>→ typecheck → test → build"]
     mob["mobile<br/>format:check → typecheck"]
-    mig["migrate-check<br/>PostgreSQL に prisma migrate deploy"]
+    mig["migrate-check<br/>PostgreSQL に prisma migrate deploy<br/>→ test:integration"]
     e2e["e2e<br/>migrate + seed → build → Playwright"]
   end
   subgraph cd["CD（.github/workflows/cd.yml）push(main) / tag v* / 手動"]
@@ -42,12 +42,12 @@ flowchart TB
 | `web` | アプリの品質ゲート | `npm ci` → `prisma generate` → `format:check` → `lint` → `typecheck` → `test` → `build` |
 | `mobile` | モバイルアプリの整形と型 | `app/mobile` で `npm ci` → `format:check` → `typecheck` |
 | `ocr` | レシートの OCR サービスのテスト | `app/ocr` で `pytest`（PaddleOCR のモデルは使わない） |
-| `migrate-check` | マイグレーションの健全性 | PostgreSQL（`postgres:16-alpine`）を起動し `prisma migrate deploy` → `prisma generate` |
+| `migrate-check` | マイグレーションの健全性と結合テスト | PostgreSQL（`postgres:16-alpine`）を起動し `prisma migrate deploy` → `prisma generate` → `test:integration`（初期データは要らない） |
 | `e2e` | 画面の通しテスト | PostgreSQL で `migrate deploy` + `db:seed` → `build` → Playwright（chromium）。レポートを artifact に7日保存 |
 
 ### ポイント
 - `web` ジョブのビルドは DB に接続しないので、`DATABASE_URL` はダミーでよい。
-- 結合テスト（`npm run test:integration`）は実際の DB が要るため、CI では実行しない。
+- 結合テスト（`npm run test:integration`）は実際の DB が要るので、PostgreSQL を起動する `migrate-check` の中で実行する。
 - ローカルで同じ確認をするには、`app/web` で次を実行する。
 
   ```bash
@@ -61,7 +61,7 @@ flowchart TB
 | 種類 | 設定 | 対象 | 実行 |
 | --- | --- | --- | --- |
 | 単体 | `app/web/vitest.config.ts` | `src/**/*.test.ts`（`*.integration.test.ts` を除く）。主に `src/lib/` のドメインロジックと API | `npm test`（CI）/ `npm run test:watch` |
-| 結合 | `app/web/vitest.integration.config.ts` | `src/**/*.integration.test.ts`（テナント分離、売掛・買掛の消込、明細からの仕訳、減価償却・棚卸の仕訳、多要素認証のチャレンジ）。`.env` の `DATABASE_URL` の DB を使い、直列で実行する | `npm run test:integration`（ローカルのみ） |
+| 結合 | `app/web/vitest.integration.config.ts` | `src/**/*.integration.test.ts`（テナント分離、売掛・買掛の消込、明細からの仕訳、減価償却・棚卸の仕訳、多要素認証のチャレンジ）。`.env` の `DATABASE_URL` の DB を使い、直列で実行する | `npm run test:integration`（CI は `migrate-check`） |
 | E2E | `app/web/playwright.config.ts` | `app/web/e2e/*.spec.ts` | `npm run e2e`（初回は `npm run e2e:install`） |
 
 E2E の内容：
