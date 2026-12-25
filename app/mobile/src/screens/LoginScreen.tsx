@@ -172,7 +172,11 @@ export function LoginScreen({ onLogin }: Props) {
         {sso && (
           <>
             <Text style={s.ssoOr}>{SSO_COPY.or}</Text>
-            <TouchableOpacity style={[s.ssoBtn, loading && s.btnDisabled]} onPress={handleSso} disabled={loading}>
+            <TouchableOpacity
+              style={[s.ssoBtn, loading && s.btnDisabled]}
+              onPress={handleSso}
+              disabled={loading}
+            >
               <Text style={s.ssoBtnText}>{SSO_COPY.login(sso)}</Text>
             </TouchableOpacity>
             <Text style={s.ssoHint}>{SSO_COPY.loginHint(sso)}</Text>
@@ -216,7 +220,13 @@ const s = StyleSheet.create({
   btnDisabled: { opacity: 0.6 },
   btnText: { color: "#fff", fontWeight: "600", fontSize: 15 },
   ssoOr: { textAlign: "center", color: "#64748b", fontSize: 12, marginTop: 16, marginBottom: 8 },
-  ssoBtn: { borderWidth: 1, borderColor: "#2563eb", borderRadius: 8, paddingVertical: 12, alignItems: "center" },
+  ssoBtn: {
+    borderWidth: 1,
+    borderColor: "#2563eb",
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
   ssoBtnText: { color: "#2563eb", fontWeight: "600", fontSize: 15 },
   ssoHint: { textAlign: "center", color: "#64748b", fontSize: 11, marginTop: 8 },
   mfaLinkRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 16 },

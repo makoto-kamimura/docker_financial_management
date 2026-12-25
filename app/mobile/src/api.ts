@@ -2688,11 +2688,16 @@ export async function fetchSsoName(): Promise<string | null> {
   }
 }
 
-export const fetchSsoIdentities = () => request<SsoIdentities>("/me/identities", "SSO の状態を取得できませんでした");
+export const fetchSsoIdentities = () =>
+  request<SsoIdentities>("/me/identities", "SSO の状態を取得できませんでした");
 export const createSsoIntent = () =>
-  request<{ intent: string }>("/me/identities/sso/intent", "連携を始められませんでした", { method: "POST" });
+  request<{ intent: string }>("/me/identities/sso/intent", "連携を始められませんでした", {
+    method: "POST",
+  });
 export const unlinkSso = () =>
-  request<{ unlinked: boolean }>("/me/identities/sso", "連携を解除できませんでした", { method: "DELETE" });
+  request<{ unlinked: boolean }>("/me/identities/sso", "連携を解除できませんでした", {
+    method: "DELETE",
+  });
 export const setSsoOnly = (enabled: boolean) =>
   request<{ sso_only: boolean }>("/me/sso-only", "切り替えられませんでした", {
     method: "PUT",

@@ -1220,7 +1220,7 @@ npm run typecheck && npm run format:check
 
 | ワークフロー | きっかけ | 内容 |
 |---|---|---|
-| CI（`ci.yml`） | `main` への push、すべての PR | `web`：`prisma generate` → 整形 → lint → 型 → 単体テスト → ビルド。`migrate-check`：PostgreSQL にマイグレーションを適用する。`ocr`：レシートの OCR サービスの pytest。`e2e`：初期データを入れてビルドし、Playwright を実行する |
+| CI（`ci.yml`） | `main` への push、すべての PR | `web`：`prisma generate` → 整形 → lint → 型 → 単体テスト → ビルド。`mobile`：整形 → 型。`migrate-check`：PostgreSQL にマイグレーションを適用する。`ocr`：レシートの OCR サービスの pytest。`e2e`：初期データを入れてビルドし、Playwright を実行する |
 | CD（`cd.yml`） | 手動（`workflow_dispatch`）だけ。デプロイ先と Secrets が決まるまで、ワークフローを無効にしてある | イメージをビルドして GHCR に push し、SSH で本番サーバーの compose を更新する（`--env-file .env`）。ヘルスチェックに失敗したら、直前のイメージに戻す（マイグレーションの失敗では戻さずに止まる）。結果をメールで知らせる |
 
 設計は [docs/design/cicd.md](docs/design/cicd.md) と [docs/design/deploy.md](docs/design/deploy.md)、手順は [docs/runbooks/deploy-and-rollback.md](docs/runbooks/deploy-and-rollback.md) にまとめている。
