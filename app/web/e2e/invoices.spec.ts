@@ -52,3 +52,35 @@ test("仕訳テンプレートの追加で、科目を選べる", async ({ page 
   const account = page.getByRole("combobox").filter({ hasText: "科目選択" }).first();
   await expect(account.locator("option").nth(1)).toBeAttached();
 });
+
+test("仕訳帳で仕訳テンプレートを選ぶと、摘要と明細に入る", async ({ page }) => {
+  await page.goto("/journals");
+  const { data: accounts } = await (await page.request.get("/api/accounts")).json();
+  const pick = (category: string) =>
+    accounts.find((a: { category: string }) => a.category === category);
+  // 借方に負債を置く（返済の仕訳）。入力欄の借方の候補には無い区分でも、選ばれた状態で出る
+  const [liability, asset] = [pick("LIABILITY"), pick("ASSET")];
+  const name = `E2E返済 ${Date.now()}`;
+  const created = await page.request.post("/api/journal-templates", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: {
+      name,
+      lines: [
+        { side: "debit", accountId: liability.id, amount: 30000 },
+        { side: "credit", accountId: asset.id, note: "引き落とし" },
+      ],
+    },
+  });
+  expect(created.status()).toBe(201);
+
+  await page.getByRole("button", { name: "新規仕訳" }).click();
+  await page.getByLabel("テンプレートから入力").selectOption({ label: name });
+  await expect(page.getByLabel("摘要 *")).toHaveValue(name);
+  const debit = page.getByRole("row", { name: /借方/ });
+  const credit = page.getByRole("row", { name: /貸方/ });
+  await expect(debit.getByRole("combobox")).toHaveValue(String(liability.id));
+  await expect(debit.getByRole("spinbutton")).toHaveValue("30000");
+  await expect(credit.getByRole("combobox")).toHaveValue(String(asset.id));
+  await expect(credit.getByRole("spinbutton")).toHaveValue(""); // 金額を決めていない行は空欄
+  await expect(credit.getByRole("textbox")).toHaveValue("引き落とし");
+});
