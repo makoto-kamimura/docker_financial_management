@@ -35,7 +35,7 @@ flowchart TB
 - `push`（`main` ブランチ）
 
 ### ジョブ
-`ocr`（Python）以外は Node.js 22（`actions/setup-node` の npm キャッシュつき）を使う。
+`ocr`（Python）以外は Node.js 24（`actions/setup-node` の npm キャッシュつき）を使う。
 
 | ジョブ | 目的 | 主なステップ |
 | --- | --- | --- |

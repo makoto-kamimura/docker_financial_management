@@ -55,7 +55,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    # /api/health への応答でコンテナの健全性を判定（Node 22 の global fetch を使用）
+    # /api/health への応答でコンテナの健全性を判定（Node の global fetch を使用）
     healthcheck:
       test:
         - CMD
