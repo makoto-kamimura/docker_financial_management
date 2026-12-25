@@ -8,9 +8,8 @@ import { Env } from "@/lib/server/config-schema";
 // DATABASE_URL などを用意しなくても動くようにするため）。スキーマ自体は
 // lib/server/config-schema.ts に分離しており、そちらはテストから副作用なく検証できる。
 //
-// Edge ランタイム（middleware.ts）からは import しないこと。session-constants.ts
-// が Edge 対応のため直接 process.env を読んでいるのと同じ理由で、Edge の
-// 環境変数取得は Node ランタイムと制約が異なる。
+// proxy.ts からは import しないこと。proxy は全リクエストの手前で動くので、設定の不備で
+// 例外になると全画面が止まる。proxy.ts が使う session-constants.ts は、直接 process.env を読む。
 let parsed: Env | null = null;
 
 export function getConfig(): Env {

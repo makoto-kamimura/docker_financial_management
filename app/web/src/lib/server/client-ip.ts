@@ -13,7 +13,7 @@ import { getConfig } from "@/lib/server/config";
 // だけ、X-Real-IP を使う。X-Real-IP を先に見ないのは、それを上書きしないプロキシ
 // （X-Forwarded-For だけを足すもの）の後ろでは、クライアントが送った値がそのまま届くため。
 //
-// Edge ランタイム（middleware.ts）からは import しないこと（node:net と getConfig を使う）。
+// proxy.ts からは import しないこと（getConfig を使うため。理由は config.ts）。
 
 type HeaderSource = { headers: { get(name: string): string | null } };
 

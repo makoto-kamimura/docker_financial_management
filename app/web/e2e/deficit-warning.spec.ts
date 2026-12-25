@@ -29,7 +29,7 @@ test.describe("収支マイナス警告", () => {
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 
     // 実績は明細に科目を付けると入るので、当月 1 日に現金の大きな支出を 1 件入れる。
-    // ミューテーション API は CSRF 検証（Origin 一致）が必要（middleware.ts 参照）。
+    // ミューテーション API は CSRF 検証（Origin 一致）が必要（proxy.ts 参照）。
     const postRes = await page.request.post("/api/actuals", {
       headers: { origin: baseURL ?? "http://localhost:3000" },
       data: {

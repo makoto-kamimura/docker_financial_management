@@ -1,5 +1,5 @@
-// CSRF 防御（Origin / Sec-Fetch-Site 検証）。middleware.ts から呼ばれる。
-// Edge ランタイムで動くため Node 依存（crypto 等）は使わない。
+// CSRF 防御（Origin / Sec-Fetch-Site 検証）。proxy.ts から呼ばれる。
+// 全リクエストの手前で動くため、Node 依存（crypto 等）や設定の検証を持ち込まない。
 //
 // 対象は Cookie 認証のブラウザリクエストのみ。Authorization: Bearer 認証
 // （モバイルアプリ）は Cookie を送らないため CSRF が成立せず、常に免除する。
