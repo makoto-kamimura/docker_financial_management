@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { zDate } from "@/lib/common/zod-helpers";
+import { invoiceTaxGroups } from "@/lib/accounting/invoice";
 
-const INCLUDE = { lines: true };
+// receivable は、発行したインボイスの入金を画面から登録するために返す
+const INCLUDE = { lines: true, receivable: true };
 
 const InvoiceSchema = z.object({
   customerName: z.string().min(1),
@@ -63,7 +65,7 @@ export const POST = withApi({
       };
     });
     const subtotal = lineData.reduce((s, l) => s + l.amount, 0);
-    const taxAmount = Math.round(lineData.reduce((s, l) => s + l.amount * l.taxRate, 0));
+    const taxAmount = invoiceTaxGroups(lineData).reduce((s, g) => s + g.tax, 0);
     const total = subtotal + taxAmount;
 
     const invoice = await db.invoice.create({

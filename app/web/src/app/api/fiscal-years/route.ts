@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { zDate } from "@/lib/common/zod-helpers";
+import { invalidateClosingCaches } from "@/lib/server/closing-cache";
 
 const FiscalYearSchema = z.object({
   year: z.number().int(),
@@ -36,6 +37,7 @@ export const POST = withApi({
       },
       include: { tenant: true },
     });
+    await invalidateClosingCaches(user.tenantId, fy.year);
     return NextResponse.json({ data: fy }, { status: 201 });
   },
 });

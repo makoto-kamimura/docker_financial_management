@@ -90,7 +90,9 @@ export function classifyByRules<R extends TxnCategoryRuleInput>(
       return Number(sideOf(b) !== "ANY") - Number(sideOf(a) !== "ANY");
     });
   for (const rule of sorted) {
-    if (normalizedDesc.includes(normalizeKeyword(rule.keyword))) return rule;
+    const keyword = normalizeKeyword(rule.keyword);
+    // 空のキーワードはどの摘要にも含まれるので、当てない
+    if (keyword !== "" && normalizedDesc.includes(keyword)) return rule;
   }
   return null;
 }

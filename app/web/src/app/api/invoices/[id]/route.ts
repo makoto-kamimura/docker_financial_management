@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { postIssueRecord } from "@/lib/accounting/settlement";
+import { invalidateClosingCaches } from "@/lib/server/closing-cache";
 
 const UpdateSchema = z.object({
   status: z.string().optional(),
@@ -73,6 +74,11 @@ export const PUT = withApi({
 
       return updated;
     });
+
+    // 発行すると売掛金の仕訳と実績ができるので、その年の決算書と総勘定元帳を作り直す
+    if (body.status === "issued" && !existing.receivable) {
+      await invalidateClosingCaches(tenantId, invoice.issueDate.getFullYear());
+    }
     return NextResponse.json({ data: invoice });
   },
 });

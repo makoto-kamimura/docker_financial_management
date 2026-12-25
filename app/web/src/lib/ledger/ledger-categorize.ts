@@ -108,10 +108,13 @@ export async function categorizeEntry(
     // 向きを見るのは、同じ摘要でも入金（割戻金など）と出金（掛金など）で科目が違うことがあるため。
     // 事業利用を指定したときは、その明細にも同じ事業利用を付ける
     const normalizedDesc = normalizeKeyword(txn.description ?? "");
-    const untagged = await tx.financialRecord.findMany({
-      where: { kind, accountId: null, id: { not: id }, ...UNPAIRED },
-      select: { id: true, description: true, flow: true, periodId: true },
-    });
+    // 摘要の無い明細どうしは同じ取引とは限らないので、まとめて付けない
+    const untagged = normalizedDesc
+      ? await tx.financialRecord.findMany({
+          where: { kind, accountId: null, id: { not: id }, ...UNPAIRED },
+          select: { id: true, description: true, flow: true, periodId: true },
+        })
+      : [];
     const side = ruleSideOf(Number(txn.flow));
     const sameDesc = untagged.filter(
       (s) =>

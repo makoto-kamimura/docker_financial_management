@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/server/prisma";
 import { withApi } from "@/lib/server/api-handler";
+import { ROLES } from "@/lib/server/authz";
 import { conflict } from "@/lib/server/api-error";
 import { hashPassword } from "@/lib/server/auth";
 import { seedDefaultAccountsForTenant } from "@/lib/accounting/default-accounts";
@@ -10,7 +11,7 @@ import { seedDefaultAllocationRulesForTenant } from "@/lib/budget/default-alloca
 const CreateSchema = z.object({
   email: z.email(),
   name: z.string().min(1),
-  role: z.enum(["admin", "editor", "viewer"]).default("viewer"),
+  role: z.enum(ROLES).default("viewer"),
   password: z.string().min(8),
   newTenant: z.boolean().optional(), // true で専用の空テナントを新規作成、既定は自テナントへ追加
 });

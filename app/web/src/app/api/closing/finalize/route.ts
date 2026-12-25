@@ -69,6 +69,9 @@ export const DELETE = withApi({
       : await db.fiscalYear.create({
           data: { tenantId, year: query.year, ...calendarYearRange(query.year), status: "open" },
         });
+
+    await invalidateClosingCaches(tenantId, query.year);
+
     return NextResponse.json({ data: close });
   },
 });
