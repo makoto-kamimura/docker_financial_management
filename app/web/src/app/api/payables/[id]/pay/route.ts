@@ -4,6 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { zDate } from "@/lib/common/zod-helpers";
 import { AP_ACCOUNT_CODE, createSettlementJournal } from "@/lib/accounting/settlement";
+import { invalidateClosingCaches } from "@/lib/server/closing-cache";
 
 const PaySchema = z.object({
   paidOn: zDate,
@@ -36,6 +37,8 @@ export const POST = withApi({
       where: { id },
       data: { status: "paid", paidOn: body.paidOn, paidAmount: body.paidAmount },
     });
+
+    await invalidateClosingCaches(tenantId, body.paidOn.getFullYear());
 
     return NextResponse.json({ data: updated });
   },

@@ -39,6 +39,12 @@ describe("classifyByRules", () => {
     expect(classifyByRules("UNKNOWN MERCHANT", rules)).toBeNull();
   });
 
+  it("空のキーワードのルールは、どの摘要にも当てない", () => {
+    const blank = [{ keyword: " ", categoryAccountId: 9, priority: 100 }];
+    expect(classifyByRules("UNKNOWN MERCHANT", blank)).toBeNull();
+    expect(classifyByRules("  ", blank)).toBeNull();
+  });
+
   describe("flow side", () => {
     const sided = [
       { keyword: "府民共済", categoryAccountId: 10, priority: 100, flowSide: "OUT" as const },

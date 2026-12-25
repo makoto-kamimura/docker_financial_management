@@ -18,6 +18,7 @@ export default function JournalTemplatesPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     description: "",
@@ -31,7 +32,7 @@ export default function JournalTemplatesPage() {
     setLoading(true);
     Promise.all([
       fetch("/api/journal-templates").then((r) => r.json()),
-      fetch("/api/masters/accounts").then((r) => r.json()),
+      fetch("/api/accounts").then((r) => r.json()),
     ]).then(([t, a]) => {
       setTemplates(t.data ?? []);
       setAccounts(a.data ?? []);
@@ -57,6 +58,11 @@ export default function JournalTemplatesPage() {
     }));
 
   const save = async () => {
+    setError(null);
+    if (!form.name.trim() || form.lines.some((l) => !l.accountId)) {
+      setError("テンプレート名と、すべての行の科目を入れてください");
+      return;
+    }
     const body = {
       name: form.name,
       description: form.description || undefined,
@@ -76,6 +82,9 @@ export default function JournalTemplatesPage() {
     if (r.ok) {
       setShowForm(false);
       load();
+    } else {
+      const j = await r.json().catch(() => ({}));
+      setError(typeof j.error === "string" ? j.error : "保存に失敗しました");
     }
   };
 
@@ -90,7 +99,10 @@ export default function JournalTemplatesPage() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-slate-800">仕訳テンプレート</h1>
         <button
-          onClick={() => setShowForm(true)}
+          onClick={() => {
+            setError(null);
+            setShowForm(true);
+          }}
           className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
         >
           テンプレート追加
@@ -218,6 +230,7 @@ export default function JournalTemplatesPage() {
             <button onClick={addLine} className="text-sm text-indigo-600 hover:underline mb-4">
               + 行追加
             </button>
+            {error && <p className="text-red-600 text-sm mb-3">{error}</p>}
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setShowForm(false)}

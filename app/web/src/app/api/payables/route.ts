@@ -4,6 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { zDate } from "@/lib/common/zod-helpers";
 import { postIssueRecord } from "@/lib/accounting/settlement";
 import { assertActualsDateEditable } from "@/lib/budget/budget-lock";
+import { invalidateClosingCaches } from "@/lib/server/closing-cache";
 
 const PayableSchema = z.object({
   supplierName: z.string().min(1),
@@ -62,6 +63,8 @@ export const POST = withApi({
 
     // 買掛金科目（3000）があれば実績へ連動記帳する（D-5d-2: 監査証跡の仕訳も併せて記録）
     await postIssueRecord(db, tenantId, "payable", record.issueDate, body.amount);
+
+    await invalidateClosingCaches(tenantId, record.issueDate.getFullYear());
 
     return NextResponse.json({ data: record }, { status: 201 });
   },

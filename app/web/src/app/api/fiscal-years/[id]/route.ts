@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { notFound } from "@/lib/server/api-error";
 import { zDate } from "@/lib/common/zod-helpers";
+import { invalidateClosingCaches } from "@/lib/server/closing-cache";
 
 const UpdateSchema = z.object({
   status: z.string().optional(),
@@ -29,6 +30,7 @@ export const PUT = withApi({
         ...(body.endDate && { endDate: body.endDate }),
       },
     });
+    await invalidateClosingCaches(user.tenantId, fy.year);
     return NextResponse.json({ data: fy });
   },
 });
@@ -41,6 +43,7 @@ export const DELETE = withApi({
     if (!existing) throw notFound();
 
     await db.fiscalYear.delete({ where: { id } });
+    await invalidateClosingCaches(user.tenantId, existing.year);
     return NextResponse.json({ ok: true });
   },
 });

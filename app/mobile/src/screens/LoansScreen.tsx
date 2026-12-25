@@ -535,9 +535,9 @@ export function LoansScreen({ viewMode }: Props) {
                         {l.debitBankAccount && l.debitDay
                           ? `引き落とし: ${l.debitBankAccount.name} ・ 毎月${l.debitDay}日` +
                             (l.debitCoveredByRule
-                              ? "（同じ返済の資金移動ルールがあるため、資金繰りにはそちらを使っています）"
-                              : "（資金繰りに自動で入ります）")
-                          : "引き落とし口座と日を入れると、返済が資金繰りに自動で入ります（「編集」から）"}
+                              ? "（同じ返済の資金移動ルールがあるため、残高の推移の見込みにはそちらを使っています）"
+                              : "（残高の推移の見込みに自動で入ります）")
+                          : "引き落とし口座と日を入れると、返済が残高の推移の見込みに自動で入ります（「編集」から）"}
                       </Text>
                     </View>
                     <View style={s.balanceBox}>

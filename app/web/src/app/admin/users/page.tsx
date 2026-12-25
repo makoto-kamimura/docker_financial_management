@@ -12,7 +12,7 @@ import { SectionLead } from "@/components/Explain";
 import { Notice, PageHeader } from "@/components/ui";
 import { ADMIN_HELP } from "@/lib/shared/help-texts";
 
-type RoleType = "admin" | "editor" | "viewer";
+type RoleType = "admin" | "editor" | "accountant" | "viewer";
 type User = {
   id: number;
   email: string;
@@ -25,15 +25,18 @@ type User = {
 const ROLE_BADGE: Record<RoleType, string> = {
   admin: "bg-red-50 text-red-700",
   editor: "bg-amber-50 text-amber-700",
+  accountant: "bg-sky-50 text-sky-700",
   viewer: "bg-slate-100 text-slate-600",
 };
 const ROLE_LABEL: Record<RoleType, string> = {
   admin: "管理者",
   editor: "編集者",
+  accountant: "会計担当",
   viewer: "閲覧者",
 };
 const ROLE_OPTIONS: [RoleType, string][] = [
   ["viewer", "閲覧者 (viewer)"],
+  ["accountant", "会計担当 (accountant)"],
   ["editor", "編集者 (editor)"],
   ["admin", "管理者 (admin)"],
 ];

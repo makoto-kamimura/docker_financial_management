@@ -2,12 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { ReceivablePayModal } from "@/components/ReceivablePayModal";
 
 type InvoiceLine = {
   description: string;
   quantity: string;
   unitPrice: string;
   taxRate: string;
+  amount: string;
+};
+type Receivable = {
+  id: number;
+  customerName: string;
+  description: string;
   amount: string;
 };
 type Invoice = {
@@ -23,6 +30,7 @@ type Invoice = {
   total: string;
   note: string | null;
   lines: InvoiceLine[];
+  receivable: Receivable | null;
 };
 
 const STATUS: Record<string, { label: string; color: string }> = {
@@ -36,6 +44,8 @@ export default function InvoicesPage() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [preview, setPreview] = useState<Invoice | null>(null);
+  const [paying, setPaying] = useState<Receivable | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     customerName: "",
     customerAddress: "",
@@ -72,7 +82,13 @@ export default function InvoicesPage() {
       lines: f.lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)),
     }));
 
+  const showError = async (r: Response) => {
+    const j = await r.json().catch(() => ({}));
+    setError(typeof j.error === "string" ? j.error : "保存に失敗しました");
+  };
+
   const save = async () => {
+    setError(null);
     const r = await fetch("/api/invoices", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -89,15 +105,19 @@ export default function InvoicesPage() {
     if (r.ok) {
       setShowForm(false);
       load();
+    } else {
+      await showError(r);
     }
   };
 
   const updateStatus = async (id: number, status: string) => {
-    await fetch(`/api/invoices/${id}`, {
+    setError(null);
+    const r = await fetch(`/api/invoices/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    if (!r.ok) await showError(r);
     load();
   };
 
@@ -122,7 +142,10 @@ export default function InvoicesPage() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-slate-800">インボイス（適格請求書）発行</h1>
         <button
-          onClick={() => setShowForm(true)}
+          onClick={() => {
+            setError(null);
+            setShowForm(true);
+          }}
           className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
         >
           新規作成
@@ -141,6 +164,8 @@ export default function InvoicesPage() {
           </div>
         ))}
       </div>
+
+      {error && !showForm && <p className="text-red-600 text-sm mb-4">{error}</p>}
 
       {loading ? (
         <p className="text-slate-400">読み込み中…</p>
@@ -196,7 +221,11 @@ export default function InvoicesPage() {
                       )}
                       {inv.status === "issued" && (
                         <button
-                          onClick={() => updateStatus(inv.id, "paid")}
+                          onClick={() =>
+                            inv.receivable
+                              ? setPaying(inv.receivable)
+                              : updateStatus(inv.id, "paid")
+                          }
                           className="text-xs text-green-600 hover:underline"
                         >
                           入金
@@ -319,6 +348,7 @@ export default function InvoicesPage() {
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
+            {error && <p className="text-red-600 text-sm mb-3">{error}</p>}
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setShowForm(false)}
@@ -335,6 +365,17 @@ export default function InvoicesPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 入金は売掛金に登録する（登録するとインボイスも入金済みになる） */}
+      {paying && (
+        <ReceivablePayModal
+          receivable={paying}
+          onClose={() => {
+            setPaying(null);
+            load();
+          }}
+        />
       )}
 
       {/* 詳細プレビュー */}

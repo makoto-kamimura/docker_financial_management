@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
+import { invalidateStatementsCaches } from "@/lib/server/closing-cache";
 
 const ProfileSchema = z.object({
   tradeName: z.string().optional(),
@@ -42,6 +43,8 @@ export const PUT = withApi({
       update: data,
       create: { tenantId, ...data },
     });
+    // 決算書には事業者の情報（屋号・氏名・登録番号など）も入っている
+    await invalidateStatementsCaches(tenantId);
 
     return NextResponse.json({ data: profile });
   },

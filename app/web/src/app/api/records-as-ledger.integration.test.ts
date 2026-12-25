@@ -381,13 +381,38 @@ describe("振替・チャージにすると実績から抜ける", () => {
       o.transferGroupId,
     ]);
 
-    const res = await transferUnlink(
-      makeReq("DELETE", `http://x/api/bank-transfers/link?transferGroupId=${o.transferGroupId}`),
-      emptyRouteContext(),
-    );
+    const unlink = () =>
+      transferUnlink(
+        makeReq("DELETE", `http://x/api/bank-transfers/link?transferGroupId=${o.transferGroupId}`),
+        emptyRouteContext(),
+      );
+    // 実績を確定した月の明細を含む組は外せない
+    const confirmation = await prisma.actualsConfirmation.create({
+      data: { tenantId, periodId: o.periodId, confirmedById: actingUser.id },
+    });
+    expect((await unlink()).status).toBe(409);
+    expect((await row(out.id)).transferGroupId).toBe(o.transferGroupId);
+    await prisma.actualsConfirmation.delete({ where: { id: confirmation.id } });
+
+    const res = await unlink();
     expect(res.status).toBe(200);
     expect((await row(out.id)).transferGroupId).toBeNull();
     expect((await row(income.id)).transferGroupId).toBeNull();
+  });
+});
+
+describe("空白だけの摘要", () => {
+  it("科目を付けても、ルールを覚えず、ほかの空白だけの明細にも付けない", async () => {
+    const first = await postBankTxn(`${YEAR}-05-20`, "  ", -111);
+    const second = await postBankTxn(`${YEAR}-05-21`, "  ", -222);
+    const res = await bankCategorize(
+      makeReq("PATCH", "http://x", { categoryAccountId: other.id, learn: true }),
+      params(first.id),
+    );
+    expect(res.status).toBe(200);
+    expect((await row(first.id)).accountId).toBe(other.id);
+    expect((await row(second.id)).accountId).toBeNull();
+    expect(await prisma.txnCategoryRule.count({ where: { tenantId, keyword: "" } })).toBe(0);
   });
 });
 

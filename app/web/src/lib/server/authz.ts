@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/server/auth";
 
-export type Role = "admin" | "editor" | "accountant" | "viewer";
+export const ROLES = ["admin", "editor", "accountant", "viewer"] as const;
+export type Role = (typeof ROLES)[number];
 
 // ロールの権限階層（上位は下位を包含）
 // accountant = 閲覧・仕訳確認・申告書出力が可能、マスタ編集・ユーザー管理は不可

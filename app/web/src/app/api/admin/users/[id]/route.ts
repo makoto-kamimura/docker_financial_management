@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/server/prisma";
 import { withApi } from "@/lib/server/api-handler";
+import { ROLES } from "@/lib/server/authz";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { hashPassword, invalidateAllSessions } from "@/lib/server/auth";
 
 const UpdateSchema = z.object({
   name: z.string().min(1).optional(),
-  role: z.enum(["admin", "editor", "viewer"]).optional(),
+  role: z.enum(ROLES).optional(),
   password: z.string().min(8).optional(),
 });
 
