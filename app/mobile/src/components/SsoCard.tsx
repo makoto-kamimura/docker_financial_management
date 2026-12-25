@@ -47,13 +47,23 @@ export function SsoCard() {
           <Text style={s.body}>{SSO_COPY.ssoOnlyTitle(name, ids.sso_only)}</Text>
           <Text style={s.muted}>{SSO_COPY.ssoOnlyDescription}</Text>
           {ids.sso_only ? (
-            <Button label={SSO_COPY.ssoOnlyOff} variant="secondary" disabled={busy} onPress={() => run(() => setSsoOnly(false))} style={s.gap} />
+            <Button
+              label={SSO_COPY.ssoOnlyOff}
+              variant="secondary"
+              disabled={busy}
+              onPress={() => run(() => setSsoOnly(false))}
+              style={s.gap}
+            />
           ) : ids.login_method === "sso" ? (
             <Button
               label={SSO_COPY.ssoOnlyOn}
               variant="secondary"
               disabled={busy}
-              onPress={() => confirm(SSO_COPY.ssoOnlyConfirm(name), SSO_COPY.ssoOnlyOn, () => run(() => setSsoOnly(true)))}
+              onPress={() =>
+                confirm(SSO_COPY.ssoOnlyConfirm(name), SSO_COPY.ssoOnlyOn, () =>
+                  run(() => setSsoOnly(true)),
+                )
+              }
               style={s.gap}
             />
           ) : (
@@ -63,7 +73,9 @@ export function SsoCard() {
             label={SSO_COPY.unlink}
             variant="danger"
             disabled={busy}
-            onPress={() => confirm(SSO_COPY.unlinkConfirm(name), SSO_COPY.unlink, () => run(unlinkSso))}
+            onPress={() =>
+              confirm(SSO_COPY.unlinkConfirm(name), SSO_COPY.unlink, () => run(unlinkSso))
+            }
             style={s.gap}
           />
         </>

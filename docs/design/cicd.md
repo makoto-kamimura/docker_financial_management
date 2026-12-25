@@ -11,6 +11,7 @@
 flowchart TB
   subgraph ci["CI（.github/workflows/ci.yml）PR / push(main)"]
     web["web<br/>prisma generate → format:check → lint<br/>→ typecheck → test → build"]
+    mob["mobile<br/>format:check → typecheck"]
     mig["migrate-check<br/>PostgreSQL に prisma migrate deploy"]
     e2e["e2e<br/>migrate + seed → build → Playwright"]
   end
@@ -34,11 +35,13 @@ flowchart TB
 - `push`（`main` ブランチ）
 
 ### ジョブ
-すべて `app/web` で、Node.js 22（`actions/setup-node` の npm キャッシュつき）を使う。
+`ocr`（Python）以外は Node.js 22（`actions/setup-node` の npm キャッシュつき）を使う。
 
 | ジョブ | 目的 | 主なステップ |
 | --- | --- | --- |
 | `web` | アプリの品質ゲート | `npm ci` → `prisma generate` → `format:check` → `lint` → `typecheck` → `test` → `build` |
+| `mobile` | モバイルアプリの整形と型 | `app/mobile` で `npm ci` → `format:check` → `typecheck` |
+| `ocr` | レシートの OCR サービスのテスト | `app/ocr` で `pytest`（PaddleOCR のモデルは使わない） |
 | `migrate-check` | マイグレーションの健全性 | PostgreSQL（`postgres:16-alpine`）を起動し `prisma migrate deploy` → `prisma generate` |
 | `e2e` | 画面の通しテスト | PostgreSQL で `migrate deploy` + `db:seed` → `build` → Playwright（chromium）。レポートを artifact に7日保存 |
 
