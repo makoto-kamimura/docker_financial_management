@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { useChanged } from "@/lib/client/use-changed";
 
 type Tenant = { id: number; name: string; type: string };
 type FiscalYr = {
@@ -27,8 +28,7 @@ export default function FiscalYearsPage() {
     endDate: "",
   });
 
-  const loadAll = () => {
-    setLoading(true);
+  const fetchAll = () => {
     Promise.all([
       fetch("/api/tenants").then((r) => r.json()),
       fetch(`/api/fiscal-years${selectedTenant ? "?tenantId=" + selectedTenant : ""}`).then((r) =>
@@ -41,10 +41,18 @@ export default function FiscalYearsPage() {
     });
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // 最初と、テナントを選び直したときに読み込む
+  if (useChanged(selectedTenant)) setLoading(true);
   useEffect(() => {
-    loadAll();
+    fetchAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTenant]);
+
+  // 登録・変更のあとの読み直し
+  const loadAll = () => {
+    setLoading(true);
+    fetchAll();
+  };
 
   const save = async () => {
     const r = await fetch("/api/fiscal-years", {

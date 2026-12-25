@@ -10,7 +10,7 @@
 //   年は左のメニュー、月は上のボタンで選ぶ（lib/client/use-cycle-month.ts）。
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { LoadingSpinner } from "@/components/StateViews";
@@ -33,6 +33,7 @@ import { SETTLEMENT_CARD_TYPE } from "@/lib/shared/linked-account-type";
 import { BUSINESS_USE_LABEL, isValidBusinessRatio } from "@/lib/shared/business-use";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
+import { useChanged } from "@/lib/client/use-changed";
 
 export function ActualsConfirmPanel({
   mode,
@@ -50,10 +51,10 @@ export function ActualsConfirmPanel({
   const [noChange, setNoChange] = useState<Set<string>>(new Set());
 
   // 月を変えたら、変動なしの印とメッセージを消す
-  useEffect(() => {
+  if (useChanged(`${year}-${month}`)) {
     setNoChange(new Set());
     setMessage(null);
-  }, [year, month]);
+  }
 
   const scope = useActualsScope();
   // 実績の確定は家庭と事業で共通。予算の確定の状況は、いまのモードの予算のものを出す
@@ -795,7 +796,7 @@ export function BusinessCell({
   onChange: (change: { businessUse: boolean; businessRatio?: number | null }) => void;
 }) {
   const [ratio, setRatio] = useState(entry.businessRatio?.toString() ?? "");
-  useEffect(() => setRatio(entry.businessRatio?.toString() ?? ""), [entry.businessRatio]);
+  if (useChanged(entry.businessRatio)) setRatio(entry.businessRatio?.toString() ?? "");
   const invalid = ratio.trim() !== "" && !isValidBusinessRatio(Number(ratio));
 
   function saveRatio() {

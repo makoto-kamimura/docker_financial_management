@@ -80,11 +80,12 @@ export function BankTransactionsCalendar({ accountId }: Props) {
   const isLoading = txnQueries.some((q) => q.isLoading);
   // 個人事業主モードは事業利用の明細だけ（金額は明細のまま。口座の入出金なので按分しない）
   const businessFilter = useBusinessOnlyFilter();
+  const updatedKey = txnQueries.map((q) => q.dataUpdatedAt).join(",");
   const txns = useMemo(
     () => businessFilter.keep(txnQueries.flatMap((q) => q.data ?? [])),
     // 各口座の取得結果が変わったときだけまとめ直す
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [txnQueries.map((q) => q.dataUpdatedAt).join(","), businessFilter.businessOnly],
+    [updatedKey, businessFilter.businessOnly],
   );
 
   // 表示中の月の明細を日ごとに（明細の日付は "YYYY-MM-DD..." の先頭で判定する）

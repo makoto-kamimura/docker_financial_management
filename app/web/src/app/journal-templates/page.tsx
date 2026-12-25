@@ -28,8 +28,7 @@ export default function JournalTemplatesPage() {
     ],
   });
 
-  const load = () => {
-    setLoading(true);
+  const fetchTemplates = () => {
     Promise.all([
       fetch("/api/journal-templates").then((r) => r.json()),
       fetch("/api/accounts").then((r) => r.json()),
@@ -41,8 +40,14 @@ export default function JournalTemplatesPage() {
   };
 
   useEffect(() => {
-    load();
+    fetchTemplates();
   }, []);
+
+  // 登録・変更のあとの読み直し
+  const load = () => {
+    setLoading(true);
+    fetchTemplates();
+  };
 
   const addLine = () =>
     setForm((f) => ({

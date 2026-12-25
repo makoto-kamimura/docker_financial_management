@@ -205,14 +205,20 @@ export function KpiCards({
   // 表示中の月が対象年度の外なら、その年度でデータのある最新の月（今月以前を優先）へ移す
   const periods = data?.periods;
   const yearPeriods = (periods ?? []).filter((p) => p.startsWith(`${fiscalYear}-`));
-  useEffect(() => {
-    if (!periods || !resolvedPeriod || resolvedPeriod.startsWith(`${fiscalYear}-`)) return;
-    const inYear = periods.filter((p) => p.startsWith(`${fiscalYear}-`));
-    if (inYear.length === 0) return;
+  const inFiscalYear = (p: string | null | undefined) => !!p?.startsWith(`${fiscalYear}-`);
+  // 移した先の月を読み込んでいる間（period はもう年度の中）は、選び直さない
+  if (
+    yearPeriods.length > 0 &&
+    resolvedPeriod &&
+    !inFiscalYear(resolvedPeriod) &&
+    !inFiscalYear(period)
+  ) {
     const now = new Date();
     const nowKey = periodKey(now.getFullYear(), now.getMonth() + 1);
-    setPeriod([...inYear].reverse().find((p) => p <= nowKey) ?? inYear[inYear.length - 1]);
-  }, [fiscalYear, periods, resolvedPeriod]);
+    setPeriod(
+      [...yearPeriods].reverse().find((p) => p <= nowKey) ?? yearPeriods[yearPeriods.length - 1],
+    );
+  }
 
   if (data && yearPeriods.length === 0)
     return <p className="text-sm text-slate-400 py-4">{fiscalYear}年にはデータがありません。</p>;

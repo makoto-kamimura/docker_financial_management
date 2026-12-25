@@ -18,6 +18,7 @@ import { BUDGET_HELP } from "@/lib/shared/help-texts";
 import { type AssignmentSource } from "@/lib/shared/allocation-assign";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope, type ActualsScope } from "@/lib/shared/business-use";
+import { useChanged } from "@/lib/client/use-changed";
 
 // 配分ルールのメンバー科目（自動の振り分け＋手動の割り当てを解決したもの）
 type MemberAccount = {
@@ -184,7 +185,6 @@ function AllocationRulesSection() {
 
   const load = () => {
     if (scope === null) return;
-    setLoading(true);
     fetch(withScope("/api/allocation-rules", scope))
       .then((r) => r.json())
       .then((j: RulesResponse) => {
@@ -216,6 +216,7 @@ function AllocationRulesSection() {
     }
   };
   // モード（範囲）が決まったら読み込む（load は setState だけを使うので、作り直しに追随する必要はない）
+  if (useChanged(scope)) setLoading(true);
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps

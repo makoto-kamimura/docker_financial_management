@@ -8,7 +8,7 @@
 //   - ScanQuotaNote … 読み取りの種類・残り回数・プランの案内
 //   - ReceiptScanButton … カレンダーの「実績を追加」に置く、仮で保存するボタン
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, ImageIcon } from "lucide-react";
@@ -33,11 +33,19 @@ export function useReceiptScan() {
   return { status: status ?? null, loading: isLoading };
 }
 
+const COARSE_POINTER = "(pointer: coarse)";
+
 /** タッチで操作する端末か（カメラで撮る「撮影する」を出す） */
 export function useCoarsePointer(): boolean {
-  const [coarse, setCoarse] = useState(false);
-  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
-  return coarse;
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(COARSE_POINTER);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(COARSE_POINTER).matches,
+    () => false,
+  );
 }
 
 /** 「撮影する」（タッチの端末だけ。背面のカメラを開く）と「画像を選ぶ」 */

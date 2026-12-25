@@ -40,6 +40,7 @@ import {
 import type { ViewMode } from "@/lib/shared/display-name";
 import { VIEW_MODES } from "@/lib/shared/mode-labels";
 import { FiscalYearSwitcher } from "@/components/FiscalYearSwitcher";
+import { setStoredViewMode, useViewMode, useViewModeLoaded } from "@/lib/client/use-view-mode";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; modes: ViewMode[] };
 type NavGroup = { group: string; items: NavItem[] };
@@ -226,19 +227,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   // F-11: 新規ユーザー（localStorage 未設定）の初期値はステップ導線と整合させ household とする。
-  // 既存ユーザーは下の useEffect で保存済みの viewMode に上書きされるため影響しない。
-  const [viewMode, setViewMode] = useState<ViewMode>("household");
+  // 既存ユーザーは保存済みの viewMode を読むため影響しない。
+  const viewMode = useViewMode();
   // 保存済みのモードを読んだか（読む前の household で、ほかのモードの画面から戻してしまわないように）
-  const [modeLoaded, setModeLoaded] = useState(false);
+  const modeLoaded = useViewModeLoaded();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("viewMode") as ViewMode | null;
-    if (saved && ["household", "sole", "corporate"].includes(saved)) {
-      setViewMode(saved);
-    }
-    setModeLoaded(true);
-  }, []);
 
   // モードのメニューに無い画面（個人事業主モードの仕訳テンプレートなど）を URL で開いたときは、
   // ダッシュボードへ戻す（メニューに挙げた画面だけを見る。挙げていない画面は対象外）
@@ -252,11 +245,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   function changeViewMode(mode: ViewMode) {
     const previous = viewMode;
-    setViewMode(mode);
-    localStorage.setItem("viewMode", mode);
+    setStoredViewMode(mode);
     // F-10: ステップ進捗チェックリスト「モード切替経験」の判定に使う
     if (previous !== mode) localStorage.setItem("viewmode-switched", "true");
-    window.dispatchEvent(new CustomEvent("viewmode-change", { detail: mode }));
 
     // 家庭 → 法人 への切替時は、勘定科目の変換確認画面を案内する
     // （docs/design/account-conversion-system.md「モード切替トリガー」）

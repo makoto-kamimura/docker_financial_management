@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { useChanged } from "@/lib/client/use-changed";
 
 type Tenant = { id: number; name: string; type: string };
 type Officer = {
@@ -83,8 +84,7 @@ export default function GovernancePage() {
 
   const qs = tenantId ? `?tenantId=${tenantId}` : "";
 
-  const loadAll = () => {
-    setLoading(true);
+  const fetchAll = () => {
     Promise.all([
       fetch("/api/tenants").then((r) => r.json()),
       fetch(`/api/officers${qs}`).then((r) => r.json()),
@@ -101,10 +101,18 @@ export default function GovernancePage() {
     });
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // 最初と、テナントを選び直したときに読み込む
+  if (useChanged(tenantId)) setLoading(true);
   useEffect(() => {
-    loadAll();
+    fetchAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId]);
+
+  // 登録・変更のあとの読み直し
+  const loadAll = () => {
+    setLoading(true);
+    fetchAll();
+  };
 
   const TABS: { key: Tab; label: string; count: number }[] = [
     { key: "officers", label: "役員管理", count: officers.length },

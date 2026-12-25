@@ -31,8 +31,7 @@ export default function CorporatePage() {
     startMonth: "1",
   });
 
-  const load = () => {
-    setLoading(true);
+  const fetchTenants = () => {
     fetch("/api/tenants")
       .then((r) => r.json())
       .then((j) => {
@@ -42,8 +41,14 @@ export default function CorporatePage() {
   };
 
   useEffect(() => {
-    load();
+    fetchTenants();
   }, []);
+
+  // 登録・変更のあとの読み直し
+  const load = () => {
+    setLoading(true);
+    fetchTenants();
+  };
 
   const openNew = () => {
     setEditing(null);
