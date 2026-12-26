@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
-import { ReceivablePayModal } from "@/components/ReceivablePayModal";
+import { BillPayModal } from "@/components/bills/BillPayModal";
 
 type InvoiceLine = {
   description: string;
@@ -374,8 +374,9 @@ export default function InvoicesPage() {
 
       {/* 入金は売掛金に登録する（登録するとインボイスも入金済みになる） */}
       {paying && (
-        <ReceivablePayModal
-          receivable={paying}
+        <BillPayModal
+          kind="receivable"
+          bill={paying}
           onClose={() => {
             setPaying(null);
             load();

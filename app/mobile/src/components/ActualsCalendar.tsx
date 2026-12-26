@@ -8,7 +8,7 @@
 // 個人事業主モードは事業利用の明細だけを事業の分の額で出し、登録は事業利用で始める
 // （按分を空けると科目の事業利用按分の割合。web 版と同じ）。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import {
   deleteActual,
   fetchActuals,
@@ -31,6 +31,8 @@ import { flowLabel } from "../shared/amount-direction";
 import { selfMedicationOf } from "../shared/self-medication";
 import { businessPortion, isValidBusinessRatio } from "../shared/business-use";
 import { BusinessRatioControl, BusinessTag } from "./BusinessUseControls";
+import { confirmDelete } from "./confirmDelete";
+import { calendarStyles, pickerStyles } from "./styles";
 
 const INCOME_CATS = ["REVENUE", "PROFIT"];
 const EXPENSE_CATS = ["EXPENSE", "COGS"];
@@ -266,22 +268,11 @@ export function ActualsCalendar({ accounts, viewMode }: Props) {
     setError("");
   }
 
-  function confirmDelete(e: CashEntry) {
-    Alert.alert("実績を削除", `「${e.description}」を削除します。よろしいですか？`, [
-      { text: "キャンセル", style: "cancel" },
-      {
-        text: "削除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteActual(e.id);
-            await load();
-          } catch (err) {
-            Alert.alert("削除エラー", err instanceof Error ? err.message : "削除に失敗しました");
-          }
-        },
-      },
-    ]);
+  function remove(e: CashEntry) {
+    confirmDelete("実績を削除", `「${e.description}」を削除します。よろしいですか？`, async () => {
+      await deleteActual(e.id);
+      await load();
+    });
   }
 
   return (
@@ -320,14 +311,14 @@ export function ActualsCalendar({ accounts, viewMode }: Props) {
       />
 
       {!selectedDay ? (
-        <Text style={s.hint}>カレンダーの日付をタップして実績を入力してください</Text>
+        <Text style={calendarStyles.hint}>カレンダーの日付をタップして実績を入力してください</Text>
       ) : (
         <>
           <Card>
-            <Text style={s.dayTitle}>
+            <Text style={calendarStyles.dayTitle}>
               {year}年{month}月{selectedDay}日
             </Text>
-            <Text style={s.count}>
+            <Text style={calendarStyles.count}>
               {selectedEntries.length} 件の実績
               {selectedDrafts.length > 0 ? `・仮の明細 ${selectedDrafts.length} 件` : ""}
             </Text>
@@ -341,22 +332,22 @@ export function ActualsCalendar({ accounts, viewMode }: Props) {
               const { income, expense } = entryAmount(e);
               const isIncome = income > 0;
               return (
-                <View key={e.id} style={s.entryRow}>
+                <View key={e.id} style={calendarStyles.entryRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.entryDesc} numberOfLines={1}>
+                    <Text style={calendarStyles.entryDesc} numberOfLines={1}>
                       {e.description}
                       {e.receipts?.length ? " 📎" : ""}
                     </Text>
-                    <Text style={s.entryAccounts} numberOfLines={1}>
+                    <Text style={calendarStyles.entryAccounts} numberOfLines={1}>
                       {e.categoryAccount ? displayName(e.categoryAccount, viewMode) : "未割り当て"}
                     </Text>
                     <BusinessTag businessUse={e.businessUse} businessRatio={e.businessRatio} />
                   </View>
-                  <Text style={isIncome ? s.income : s.expense}>
+                  <Text style={isIncome ? calendarStyles.income : calendarStyles.expense}>
                     {flowLabel("cash", isIncome ? 1 : -1)} {yen(isIncome ? income : expense)}
                   </Text>
-                  <TouchableOpacity onPress={() => confirmDelete(e)} hitSlop={8}>
-                    <Text style={s.remove}>✕</Text>
+                  <TouchableOpacity onPress={() => remove(e)} hitSlop={8}>
+                    <Text style={calendarStyles.remove}>✕</Text>
                   </TouchableOpacity>
                 </View>
               );
@@ -364,7 +355,9 @@ export function ActualsCalendar({ accounts, viewMode }: Props) {
           </Card>
 
           <Card>
-            <Text style={s.formTitle}>{openDraft ? "仮の明細を確かめて登録" : "実績を追加"}</Text>
+            <Text style={calendarStyles.formTitle}>
+              {openDraft ? "仮の明細を確かめて登録" : "実績を追加"}
+            </Text>
             {openDraft ? (
               <>
                 {paymentWarning ? <Notice tone="warn">{paymentWarning}</Notice> : null}
@@ -390,8 +383,8 @@ export function ActualsCalendar({ accounts, viewMode }: Props) {
               />
             </Field>
             <Field label={form.direction === "expense" ? "支出科目" : "収入科目"}>
-              <TouchableOpacity style={s.picker} onPress={() => setPicking(true)}>
-                <Text style={s.pickerText} numberOfLines={1}>
+              <TouchableOpacity style={pickerStyles.picker} onPress={() => setPicking(true)}>
+                <Text style={pickerStyles.pickerText} numberOfLines={1}>
                   {accountLabel(form.accountCode)}
                 </Text>
               </TouchableOpacity>
@@ -485,34 +478,7 @@ export function ActualsCalendar({ accounts, viewMode }: Props) {
 }
 
 const s = StyleSheet.create({
-  income: { color: "#059669", fontWeight: "700" },
-  expense: { color: "#e11d48", fontWeight: "700" },
-  count: { fontSize: 11, color: "#94a3b8" },
-  hint: { textAlign: "center", color: "#94a3b8", fontSize: 13, paddingVertical: 16 },
-  dayTitle: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
-  entryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
-    marginTop: 6,
-  },
-  entryDesc: { fontSize: 13, color: "#1e293b", fontWeight: "500" },
-  entryAccounts: { fontSize: 10, color: "#94a3b8", marginTop: 2 },
-  remove: { fontSize: 13, color: "#cbd5e1", paddingHorizontal: 4 },
-  formTitle: { fontSize: 13, fontWeight: "700", color: "#475569", marginBottom: 8 },
   dayDraft: { fontSize: 9, fontWeight: "700", color: "#d97706", textAlign: "center" },
-  picker: {
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-  },
-  pickerText: { fontSize: 14, color: "#1e293b" },
   learnRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
   learnText: { flex: 1, fontSize: 12, color: "#475569" },
 });

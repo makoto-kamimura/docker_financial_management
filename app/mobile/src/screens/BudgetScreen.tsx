@@ -3,7 +3,6 @@
 // web 版と同じ規則で求める。
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   RefreshControl,
   ScrollView,
@@ -48,6 +47,9 @@ import { digitsOnly, MONTHS, yen } from "../format";
 import { BudgetConfirmSection } from "../components/BudgetConfirmSection";
 import { BudgetVarianceSection } from "../components/BudgetVarianceSection";
 import { useFiscalYear } from "../fiscal-year";
+import { ScreenLoading } from "../components/LoadingView";
+import { confirmDelete } from "../components/confirmDelete";
+import { screenStyles } from "../components/styles";
 
 export type BudgetTab = "manual" | "calendar" | "allocation" | "variance" | "confirm" | "history";
 type Tab = BudgetTab;
@@ -228,22 +230,15 @@ export function BudgetScreen({ viewMode, initialTab, initialMonth, onOpenActuals
     }
   }
 
-  function confirmDelete(id: number, label: string) {
-    Alert.alert("予算を削除", `${label} の ${month}月の予算を削除します。よろしいですか？`, [
-      { text: "キャンセル", style: "cancel" },
-      {
-        text: "削除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteBudget(id);
-            await load();
-          } catch (e) {
-            Alert.alert("削除エラー", e instanceof Error ? e.message : "削除に失敗しました");
-          }
-        },
+  function remove(id: number, label: string) {
+    confirmDelete(
+      "予算を削除",
+      `${label} の ${month}月の予算を削除します。よろしいですか？`,
+      async () => {
+        await deleteBudget(id);
+        await load();
       },
-    ]);
+    );
   }
 
   const hasEdits = Object.values(edits).some((v) => v.trim() !== "");
@@ -262,13 +257,11 @@ export function BudgetScreen({ viewMode, initialTab, initialMonth, onOpenActuals
     });
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <TabBar tabs={TABS} value={tab} onChange={setTab} />
 
       {loading ? (
-        <View style={s.center}>
-          <ActivityIndicator color="#4f46e5" size="large" />
-        </View>
+        <ScreenLoading />
       ) : (
         <ScrollView
           style={s.scroll}
@@ -390,10 +383,7 @@ export function BudgetScreen({ viewMode, initialTab, initialMonth, onOpenActuals
                               }
                             />
                             {budget && !edited && !locked && !hasItems && (
-                              <TouchableOpacity
-                                onPress={() => confirmDelete(budget.id, name)}
-                                hitSlop={8}
-                              >
+                              <TouchableOpacity onPress={() => remove(budget.id, name)} hitSlop={8}>
                                 <Text style={s.delete}>削除</Text>
                               </TouchableOpacity>
                             )}
@@ -520,8 +510,6 @@ const s = StyleSheet.create({
     textAlign: "right",
     marginTop: 10,
   },
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   scroll: { flex: 1 },
   scrollContent: { padding: 14 },
   groupLabel: {

@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import {
-  categorizeTransaction,
   deleteBankTransaction,
   deleteTransfer,
   fetchLinkedAccounts,
@@ -26,21 +25,27 @@ import {
   type Transfer,
   type ViewMode,
 } from "../../api";
-import { displayName } from "../../shared/display-name";
-import { fmtDate, yen, yenAbs } from "../../format";
-import { flowLabel, flowSide } from "../../shared/amount-direction";
-import { TRANSFER_CHANNEL_LABELS, TXN_SOURCE_LABEL as SOURCE_LABELS } from "../../shared/labels";
-import { isChargeableType, LINKED_ACCOUNT_TYPE_LABELS } from "../../shared/linked-account-type";
-import { CategoryPickerModal } from "../CategoryPickerModal";
-import { LedgerBadge, LedgerRow } from "../LedgerRow";
+import { yen } from "../../format";
+import { TRANSFER_CHANNEL_LABELS } from "../../shared/labels";
+import { isChargeableType } from "../../shared/linked-account-type";
 import { ChargeLinkSheet } from "../ChargeLinkSheet";
-import { Button, EmptyText, Field, Notice, Pills, SelectField, SheetModal, TermList } from "../ui";
+import { Button, Field, Notice, Pills, SelectField, SheetModal, TermList } from "../ui";
 import { BANK_HELP, BANK_TERMS } from "../../shared/help-texts";
-import { BusinessTag } from "../BusinessUseControls";
 import { useLedgerHistory } from "../LedgerHistory";
-import { shopChargeLabel } from "../shopCharge";
-
-const normalizeLabel = (s: string) => s.trim().toLowerCase();
+import {
+  ChargedTo,
+  chargeMessage,
+  ChargeTargetPicker,
+  differsFromTxn,
+  DismissibleNotice,
+  normalizeLabel,
+  RegisteredMonthly,
+  TxnCategoryPicker,
+  TxnRows,
+  txnStyles,
+  txnSubtitle,
+  useTxnRunner,
+} from "../TxnParts";
 
 type Props = {
   accounts: BankAccount[];
@@ -68,13 +73,17 @@ export function BankTransactionsList({
     viewMode,
     accounts: categoryAccounts,
   });
-  const [msg, setMsg] = useState<string | null>(null);
   const [picking, setPicking] = useState<BankTransaction | null>(null);
   const [actions, setActions] = useState<BankTransaction | null>(null);
   const [chargeLink, setChargeLink] = useState<{
     txn: BankTransaction;
     target: LinkedAccount;
   } | null>(null);
+
+  const { msg, setMsg, run } = useTxnRunner(
+    () => Promise.all([load(), history.reload()]),
+    onBalanceChanged,
+  );
 
   // 固定入出金とチャージ先の候補（明細は history で読む）
   const load = useCallback(async () => {
@@ -113,21 +122,6 @@ export function BankTransactionsList({
       null
     );
   };
-  const differsFromTxn = (tr: Transfer, t: BankTransaction) =>
-    tr.day !== new Date(t.date).getDate() ||
-    Math.round(tr.amount) !== Math.round(Math.abs(t.amount));
-
-  async function run(action: () => Promise<string | void>, balanceChanged = false) {
-    try {
-      const text = await action();
-      if (text) setMsg(text);
-      await Promise.all([load(), history.reload()]);
-      if (balanceChanged) onBalanceChanged();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "処理に失敗しました");
-    }
-  }
-
   // 毎月の入出金（資金移動ルール）の登録をやめる。明細はそのまま残る
   function unregister(tr: Transfer) {
     run(async () => {
@@ -161,11 +155,7 @@ export function BankTransactionsList({
   ) {
     run(async () => {
       await setBankTransactionCharge(t.id, chargeToAccountId, pairTxnId);
-      return chargeToAccountId === null
-        ? "チャージの指定を解除しました。科目を付けられるようになります。"
-        : pairTxnId !== null
-          ? "チャージ先の明細と紐付けました。両方とも収入・支出には計上されません。"
-          : "チャージ（資金移動）に指定しました。収入・支出には計上されません。";
+      return chargeMessage(chargeToAccountId, pairTxnId);
     });
   }
 
@@ -227,12 +217,6 @@ export function BankTransactionsList({
     );
   }
 
-  const categoryLabel = (t: BankTransaction) => {
-    if (!t.categoryAccount) return "科目を選択";
-    const a = categoryAccounts.find((x) => x.id === t.categoryAccount!.id);
-    return `${t.categoryAccount.code} ${a ? displayName(a, viewMode) : t.categoryAccount.name}`;
-  };
-
   return (
     <View>
       {accounts.length === 0 && (
@@ -240,113 +224,38 @@ export function BankTransactionsList({
           口座が登録されていません。入出金を記録するには、先に銀行の画面の「銀行口座」から口座を登録してください。
         </Notice>
       )}
-      {msg && (
-        <TouchableOpacity onPress={() => setMsg(null)}>
-          <Notice>{msg}　✕</Notice>
-        </TouchableOpacity>
-      )}
+      <DismissibleNotice msg={msg} onClose={() => setMsg(null)} />
 
       <Notice>{BANK_HELP.list}</Notice>
       <TermList terms={BANK_TERMS} label="科目・チャージ・固定入出金の説明" />
 
-      {/* 件数と絞り込み（実績の履歴の共通の形。カード・手動と同じ位置） */}
-      {history.toolbar}
-      {history.error && <Notice tone="error">{history.error}</Notice>}
-      {history.rows.length === 0 ? (
-        <EmptyText>
-          {history.loading
-            ? "読み込み中…"
-            : history.filtered
-              ? "この条件に一致する明細はありません"
-              : "明細がありません"}
-        </EmptyText>
-      ) : (
-        history.rows.map((t) => {
-          const excluded = t.transferGroupId !== null || t.chargeToAccountId !== null;
-          return (
-            <LedgerRow
-              key={t.id}
-              date={fmtDate(t.date)}
-              account={accounts.find((a) => a.id === t.accountId)?.name ?? ""}
-              description={t.description}
-              amount={yenAbs(t.amount)}
-              tone={flowSide("bank", t.amount)}
-              directionLabel={flowLabel("bank", t.amount)}
-              category={
-                <>
-                  {t.shopCharge ? (
-                    // 明細分けに紐付いた明細は、商品ごとの行が実績になる（商品の科目は履歴の出どころ「明細分け」で付ける）
-                    <Text style={s.badge}>{shopChargeLabel(t.shopCharge)}</Text>
-                  ) : t.transferGroupId ? (
-                    <>
-                      <Text style={s.badge}>振替</Text>
-                      <TouchableOpacity onPress={() => unlink(t)}>
-                        <Text style={s.subLink}>解除</Text>
-                      </TouchableOpacity>
-                    </>
-                  ) : t.chargeToAccountId ? (
-                    <Text style={s.badge}>チャージ（{t.chargeToAccount?.name ?? "指定済み"}）</Text>
-                  ) : (
-                    <TouchableOpacity
-                      style={[s.chip, t.categoryAccount && s.chipSet]}
-                      onPress={() => setPicking(t)}
-                    >
-                      <Text
-                        style={[s.chipText, t.categoryAccount && s.chipTextSet]}
-                        numberOfLines={1}
-                      >
-                        {categoryLabel(t)}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </>
-              }
-              status={
-                <>
-                  <LedgerBadge>{SOURCE_LABELS[t.source] ?? t.source}</LedgerBadge>
-                  {t.shopCharge ? (
-                    <LedgerBadge tone={t.shopCharge.uncategorizedCount > 0 ? "amber" : "emerald"}>
-                      明細分け
-                    </LedgerBadge>
-                  ) : excluded ? (
-                    <LedgerBadge>実績対象外</LedgerBadge>
-                  ) : t.categoryAccountId !== null ? (
-                    <LedgerBadge tone="emerald">実績</LedgerBadge>
-                  ) : (
-                    <LedgerBadge tone="amber">未割り当て</LedgerBadge>
-                  )}
-                  <BusinessTag businessUse={t.businessUse} businessRatio={t.businessRatio} />
-                </>
-              }
-              actions={
-                <>
-                  <TouchableOpacity onPress={() => setActions(t)}>
-                    <Text style={s.link}>操作 ▾</Text>
-                  </TouchableOpacity>
-                </>
-              }
-            />
-          );
-        })
-      )}
-      {history.pager}
+      <TxnRows
+        source="bank"
+        history={history}
+        categoryAccounts={categoryAccounts}
+        viewMode={viewMode}
+        accountName={(id) => accounts.find((a) => a.id === id)?.name ?? ""}
+        movement={(t) =>
+          t.transferGroupId ? (
+            <>
+              <Text style={txnStyles.badge}>振替</Text>
+              <TouchableOpacity onPress={() => unlink(t)}>
+                <Text style={txnStyles.subLink}>解除</Text>
+              </TouchableOpacity>
+            </>
+          ) : t.chargeToAccountId ? (
+            <Text style={txnStyles.badge}>チャージ（{t.chargeToAccount?.name ?? "指定済み"}）</Text>
+          ) : null
+        }
+        onPick={setPicking}
+        onActions={setActions}
+      />
 
-      <CategoryPickerModal
-        visible={picking !== null}
+      <TxnCategoryPicker
+        source="bank"
+        txn={picking}
         accounts={categoryAccounts}
-        description={picking?.description}
-        currentId={picking?.categoryAccountId ?? null}
-        onSelect={(id) => {
-          const t = picking;
-          setPicking(null);
-          if (t)
-            run(async () => {
-              const { updatedSiblingCount: n } = await categorizeTransaction("bank", t.id, id);
-              return n > 0
-                ? `同じ摘要の未割り当ての明細 ${n} 件にも同じ科目を付けました。`
-                : undefined;
-            });
-        }}
+        run={run}
         onClose={() => setPicking(null)}
       />
 
@@ -354,7 +263,6 @@ export function BankTransactionsList({
         <TxnActionsSheet
           txn={actions}
           registered={matchedTransfer(actions)}
-          differs={(tr) => differsFromTxn(tr, actions)}
           chargeTargets={chargeTargets}
           cards={cards}
           onClose={() => setActions(null)}
@@ -399,7 +307,6 @@ export function BankTransactionsList({
 function TxnActionsSheet({
   txn,
   registered,
-  differs,
   chargeTargets,
   cards,
   onClose,
@@ -412,7 +319,6 @@ function TxnActionsSheet({
 }: {
   txn: BankTransaction;
   registered: Transfer | null;
-  differs: (tr: Transfer) => boolean;
   chargeTargets: LinkedAccount[];
   cards: LinkedAccount[];
   onClose: () => void;
@@ -424,87 +330,45 @@ function TxnActionsSheet({
   onUnregister: (tr: Transfer) => void;
   onDelete: () => void;
 }) {
-  const [target, setTarget] = useState<number | null>(null);
   const [channel, setChannel] = useState(txn.amount < 0 ? "AUTO_DEBIT" : "INCOME");
   const [cardId, setCardId] = useState<number | null>(null);
   const excluded = txn.transferGroupId !== null || txn.chargeToAccountId !== null;
 
   return (
-    <SheetModal
-      visible
-      title="明細の操作"
-      subtitle={`${fmtDate(txn.date)} ${txn.description} ${flowLabel("bank", txn.amount)} ${yenAbs(txn.amount)}`}
-      onClose={onClose}
-    >
-      <Text style={s.sheetSection}>チャージ先</Text>
+    <SheetModal visible title="明細の操作" subtitle={txnSubtitle("bank", txn)} onClose={onClose}>
+      <Text style={txnStyles.sheetSection}>チャージ先</Text>
       {txn.transferGroupId && <Text style={s.help}>{BANK_HELP.transferBadge}</Text>}
       {txn.chargeToAccountId ? (
-        <View style={s.sheetRow}>
-          <Text style={s.sheetText}>
-            {txn.chargeToAccount?.name ?? "指定済み"}（
-            {txn.chargeGroupId ? "履歴と紐付け済み" : "履歴と未紐付け"}）
-          </Text>
-          <Button small variant="danger" label="解除" onPress={onUncharge} />
-        </View>
+        <ChargedTo
+          name={txn.chargeToAccount?.name}
+          paired={txn.chargeGroupId !== null}
+          onUncharge={onUncharge}
+        />
       ) : txn.transferGroupId ? (
         // 振替として紐付け済みの明細は先にそちらを外す必要がある
-        <Text style={s.muted}>対象外（振替の明細）</Text>
+        <Text style={txnStyles.muted}>対象外（振替の明細）</Text>
       ) : txn.amount >= 0 ? (
-        <Text style={s.muted}>チャージは口座からの出金のみ指定できます</Text>
+        <Text style={txnStyles.muted}>チャージは口座からの出金のみ指定できます</Text>
       ) : chargeTargets.length === 0 ? (
-        <Text style={s.muted}>チャージ先未登録（カード・電子マネー管理で登録すると選べます）</Text>
+        <Text style={txnStyles.muted}>
+          チャージ先未登録（カード・電子マネー管理で登録すると選べます）
+        </Text>
       ) : (
-        <>
-          <SelectField
-            label="チャージ先を選ぶ"
-            value={target}
-            options={chargeTargets.map((c) => ({
-              value: c.id,
-              label: `${c.name}（${LINKED_ACCOUNT_TYPE_LABELS[c.type] ?? c.type}）`,
-            }))}
-            onChange={setTarget}
-          />
-          <Button
-            small
-            label="指定"
-            disabled={target === null}
-            onPress={() => {
-              const t = chargeTargets.find((c) => c.id === target);
-              if (t) onCharge(t);
-            }}
-          />
-        </>
+        <ChargeTargetPicker targets={chargeTargets} onCharge={onCharge} />
       )}
 
-      <Text style={s.sheetSection}>固定入出金</Text>
+      <Text style={txnStyles.sheetSection}>固定入出金</Text>
       {excluded ? (
         // 振替は毎月の固定入出金として登録しない（登録するなら資金移動ルール側で「銀行振込」＋相手口座を指定する）
-        <Text style={s.muted}>対象外</Text>
+        <Text style={txnStyles.muted}>対象外</Text>
       ) : registered ? (
-        <View>
-          <View style={s.sheetRow}>
-            <Text style={s.sheetText}>登録済み</Text>
-            <Button
-              small
-              variant="secondary"
-              label="解除"
-              onPress={() => onUnregister(registered)}
-            />
-          </View>
-          {differs(registered) && (
-            <View style={s.sheetRow}>
-              <Text style={s.muted}>
-                毎月{registered.day}日 · {yen(registered.amount)}
-              </Text>
-              <Button
-                small
-                variant="secondary"
-                label="この明細で書き換える"
-                onPress={() => onRewrite(registered)}
-              />
-            </View>
-          )}
-        </View>
+        <RegisteredMonthly
+          registered={registered}
+          differs={differsFromTxn(registered, txn)}
+          unregisterVariant="secondary"
+          onUnregister={() => onUnregister(registered)}
+          onRewrite={() => onRewrite(registered)}
+        />
       ) : (
         <>
           <Field label="種別">
@@ -531,7 +395,7 @@ function TxnActionsSheet({
         </>
       )}
 
-      <Text style={s.sheetSection}>削除</Text>
+      <Text style={txnStyles.sheetSection}>削除</Text>
       <Button small variant="danger" label="この明細を削除" onPress={onDelete} />
     </SheetModal>
   );
@@ -539,76 +403,4 @@ function TxnActionsSheet({
 
 const s = StyleSheet.create({
   help: { fontSize: 11, color: "#475569", lineHeight: 17, marginBottom: 6 },
-  count: { fontSize: 11, color: "#94a3b8", marginBottom: 6 },
-  row: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-  },
-  rowHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  date: { fontSize: 11, color: "#94a3b8" },
-  amount: { fontSize: 14, fontWeight: "700" },
-  out: { color: "#dc2626" },
-  in: { color: "#059669" },
-  desc: { fontSize: 13, color: "#334155", marginTop: 3 },
-  rowActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 8,
-    flexWrap: "wrap",
-  },
-  chip: {
-    maxWidth: 190,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    backgroundColor: "#f8fafc",
-  },
-  chipSet: { borderColor: "#c7d2fe", backgroundColor: "#eef2ff" },
-  chipText: { fontSize: 11, color: "#94a3b8" },
-  chipTextSet: { color: "#4338ca" },
-  badge: {
-    fontSize: 10,
-    color: "#0369a1",
-    backgroundColor: "#e0f2fe",
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  posted: {
-    fontSize: 10,
-    color: "#059669",
-    backgroundColor: "#ecfdf5",
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  link: { fontSize: 12, color: "#4f46e5", fontWeight: "600" },
-  subLink: { fontSize: 11, color: "#94a3b8" },
-  disabled: { color: "#cbd5e1" },
-  muted: { fontSize: 11, color: "#94a3b8" },
-  more: { marginLeft: "auto" },
-  sheetSection: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#475569",
-    marginTop: 14,
-    marginBottom: 6,
-  },
-  sheetRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    marginBottom: 6,
-  },
-  sheetText: { fontSize: 13, color: "#334155", flex: 1 },
 });

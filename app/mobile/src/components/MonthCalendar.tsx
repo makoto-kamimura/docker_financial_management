@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "rea
 import { amountText, yenAbs, yenNet } from "../format";
 import { FLOW_LABELS, type FlowKind } from "../shared/amount-direction";
 import { Card } from "./ui";
+import { calendarStyles } from "./styles";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -123,11 +124,11 @@ export function CalendarTotals({
           <Text
             style={
               it.tone === "in"
-                ? s.income
+                ? calendarStyles.income
                 : it.tone === "out"
-                  ? s.expense
+                  ? calendarStyles.expense
                   : it.value < 0
-                    ? s.expense
+                    ? calendarStyles.expense
                     : s.net
             }
           >
@@ -135,7 +136,7 @@ export function CalendarTotals({
           </Text>
         </Text>
       ))}
-      {note ? <Text style={s.count}>{note}</Text> : null}
+      {note ? <Text style={calendarStyles.count}>{note}</Text> : null}
     </View>
   );
 }
@@ -196,10 +197,7 @@ const s = StyleSheet.create({
     borderBottomColor: "#f1f5f9",
   },
   totalItem: { fontSize: 11, color: "#64748b" },
-  income: { color: "#059669", fontWeight: "700" },
-  expense: { color: "#e11d48", fontWeight: "700" },
   net: { color: "#4f46e5", fontWeight: "700" },
-  count: { fontSize: 11, color: "#94a3b8" },
   weekRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
   weekCell: { flex: 1, textAlign: "center", fontSize: 11, color: "#64748b", paddingVertical: 6 },
   sun: { color: "#ef4444" },

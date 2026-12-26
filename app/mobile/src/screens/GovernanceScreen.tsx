@@ -11,6 +11,7 @@ import {
 import { fetchGovernance, type Governance } from "../api";
 import { Card, EmptyText, Notice, SelectField, TabBar } from "../components/ui";
 import { yen } from "../format";
+import { screenStyles } from "../components/styles";
 
 type Tab = "officers" | "meetings" | "dividends" | "announcements";
 
@@ -55,10 +56,10 @@ export function GovernanceScreen() {
   ] as const;
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <TabBar tabs={tabs} value={tab} onChange={setTab} />
       <ScrollView
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -163,8 +164,6 @@ export function GovernanceScreen() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  content: { padding: 14, paddingBottom: 32 },
   row: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
   title: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
   sub: { fontSize: 12, color: "#64748b", marginTop: 2, fontWeight: "400" },

@@ -2,44 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-
-type AccountRow = {
-  accountId: number;
-  code: string;
-  name: string;
-  category: string;
-  total: number;
-};
-type Ratios = {
-  currentRatio: number | null;
-  equityRatio: number | null;
-  roa: number | null;
-  roe: number | null;
-  grossProfitRate: number | null;
-  operatingMargin: number | null;
-};
-type Statements = {
-  fiscalYear: number;
-  pnl: {
-    revenue: AccountRow[];
-    revenueTotal: number;
-    cogs: AccountRow[];
-    cogsTotal: number;
-    grossProfit: number;
-    expenses: AccountRow[];
-    expenseTotal: number;
-    expenseDeductible: number;
-    netIncome: number;
-  };
-  bs: {
-    assets: AccountRow[];
-    assetTotal: number;
-    liabilities: AccountRow[];
-    liabilityTotal: number;
-    equity: number;
-  };
-  ratios: Ratios | null;
-};
+import { PrintButtons } from "../PrintButtons";
+import type { AccountRow, Statements } from "../statements";
 
 type Tenant = {
   companyName: string;
@@ -49,6 +13,37 @@ type Tenant = {
 };
 
 const yen = (v: number) => v.toLocaleString("ja-JP");
+
+/** 損益計算書の区分（見出し・科目ごとの金額・合計） */
+function PlSection({
+  title,
+  rows,
+  totalLabel,
+  total,
+}: {
+  title: string;
+  rows: AccountRow[];
+  totalLabel: string;
+  total: number;
+}) {
+  return (
+    <>
+      <tr className="section-header">
+        <td colSpan={2}>{title}</td>
+      </tr>
+      {rows.map((a) => (
+        <tr key={a.accountId}>
+          <td className="indent">{a.name}</td>
+          <td className="amount">{yen(a.total)}</td>
+        </tr>
+      ))}
+      <tr className="total-row">
+        <td>{totalLabel}</td>
+        <td className="amount">{yen(total)}</td>
+      </tr>
+    </>
+  );
+}
 
 function CorporatePrint() {
   const searchParams = useSearchParams();
@@ -97,20 +92,7 @@ function CorporatePrint() {
         .header-box { border: 2px solid #333; padding: 8px 16px; margin-bottom: 16px; }
       `}</style>
 
-      <div className="no-print fixed top-4 right-4 flex gap-2 z-50">
-        <button
-          onClick={() => window.print()}
-          className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg shadow hover:bg-indigo-700"
-        >
-          🖨 印刷 / PDF保存
-        </button>
-        <button
-          onClick={() => window.close()}
-          className="px-4 py-2 border border-gray-300 text-sm rounded-lg shadow hover:bg-gray-50"
-        >
-          閉じる
-        </button>
-      </div>
+      <PrintButtons />
 
       <div className="max-w-4xl mx-auto p-8">
         {/* ─── 表紙 ─── */}
@@ -181,51 +163,30 @@ function CorporatePrint() {
               </tr>
             </thead>
             <tbody>
-              <tr className="section-header">
-                <td colSpan={2}>Ⅰ 売上高</td>
-              </tr>
-              {pnl.revenue.map((a) => (
-                <tr key={a.accountId}>
-                  <td className="indent">{a.name}</td>
-                  <td className="amount">{yen(a.total)}</td>
-                </tr>
-              ))}
-              <tr className="total-row">
-                <td>売上高合計</td>
-                <td className="amount">{yen(pnl.revenueTotal)}</td>
-              </tr>
+              <PlSection
+                title="Ⅰ 売上高"
+                rows={pnl.revenue}
+                totalLabel="売上高合計"
+                total={pnl.revenueTotal}
+              />
 
-              <tr className="section-header">
-                <td colSpan={2}>Ⅱ 売上原価</td>
-              </tr>
-              {pnl.cogs.map((a) => (
-                <tr key={a.accountId}>
-                  <td className="indent">{a.name}</td>
-                  <td className="amount">{yen(a.total)}</td>
-                </tr>
-              ))}
-              <tr className="total-row">
-                <td>売上原価合計</td>
-                <td className="amount">{yen(pnl.cogsTotal)}</td>
-              </tr>
+              <PlSection
+                title="Ⅱ 売上原価"
+                rows={pnl.cogs}
+                totalLabel="売上原価合計"
+                total={pnl.cogsTotal}
+              />
               <tr className="total-row">
                 <td>売上総利益</td>
                 <td className="amount">{yen(pnl.grossProfit)}</td>
               </tr>
 
-              <tr className="section-header">
-                <td colSpan={2}>Ⅲ 販売費及び一般管理費</td>
-              </tr>
-              {pnl.expenses.map((a) => (
-                <tr key={a.accountId}>
-                  <td className="indent">{a.name}</td>
-                  <td className="amount">{yen(a.total)}</td>
-                </tr>
-              ))}
-              <tr className="total-row">
-                <td>販管費合計</td>
-                <td className="amount">{yen(pnl.expenseTotal)}</td>
-              </tr>
+              <PlSection
+                title="Ⅲ 販売費及び一般管理費"
+                rows={pnl.expenses}
+                totalLabel="販管費合計"
+                total={pnl.expenseTotal}
+              />
 
               <tr style={{ background: "#b8cce4", fontWeight: "bold" }}>
                 <td>営業利益</td>

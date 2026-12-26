@@ -10,6 +10,7 @@ import { buildBudgetActualGroups, type BudgetActualBar } from "../shared/budget-
 import { displayName } from "../shared/display-name";
 import { DASHBOARD_HELP, textFor } from "../shared/help-texts";
 import { COLORS } from "./ui";
+import { panelStyles } from "./styles";
 
 const COLOR_GOOD = "#2a78d6";
 const COLOR_BAD = "#d03b3b";
@@ -89,13 +90,15 @@ export function BudgetActualChart({
   const hasBudget = data.rows.some((r) => r.plan !== 0);
 
   return (
-    <View style={s.card}>
-      <Text style={s.title}>
+    <View style={panelStyles.card}>
+      <Text style={panelStyles.title}>
         予算と実績（{period.slice(0, 4)}年{month}月）
       </Text>
       <Text style={s.note}>{textFor(DASHBOARD_HELP.budgetActual, viewMode)}</Text>
       {!hasBudget ? (
-        <Text style={s.empty}>{month}月の予算が未設定です。予算の画面で予算を入れてください。</Text>
+        <Text style={panelStyles.empty}>
+          {month}月の予算が未設定です。予算の画面で予算を入れてください。
+        </Text>
       ) : (
         groups.map((g) => (
           <View key={g.kind} style={s.group}>
@@ -115,17 +118,7 @@ export function BudgetActualChart({
 }
 
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 12,
-  },
-  title: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 6 },
   note: { fontSize: 11, color: COLORS.sub, lineHeight: 16, marginBottom: 8 },
-  empty: { fontSize: 12, color: COLORS.muted, marginVertical: 8 },
   group: { borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 6, marginTop: 6 },
   row: { paddingVertical: 5 },
   rowHead: { flexDirection: "row", justifyContent: "space-between", gap: 8, marginBottom: 3 },

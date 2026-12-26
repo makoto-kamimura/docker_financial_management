@@ -27,6 +27,20 @@ export const manualMonthlyPaymentOf = (
 ): number | undefined =>
   loan?.monthlyPaymentIsManual && loan.monthlyPayment ? Number(loan.monthlyPayment) : undefined;
 
+/** 資産に紐付く借入の、今日の時点の返済予定（借入が無ければ null） */
+export const debtScheduleOf = (loan: Loan | null): DebtSchedule | null =>
+  loan
+    ? computeDebtSchedule(
+        Number(loan.amount),
+        loan.borrowedOn,
+        loan.repaymentDate,
+        new Date(),
+        ratePercentOf(Number(loan.interestRate)),
+        manualMonthlyPaymentOf(loan),
+        Number(loan.residualValue ?? 0),
+      )
+    : null;
+
 // 負債入力（3 点セット）から Loan 作成用データを組み立てる。3 点が揃わなければ null（負債なし）
 export function buildDebtLoanData(
   assetName: string,

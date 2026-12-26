@@ -12,6 +12,7 @@ import {
 import { fetchInvoices, type Invoice } from "../api";
 import { Card, EmptyText, Notice, SheetModal } from "../components/ui";
 import { yen } from "../format";
+import { screenStyles } from "../components/styles";
 
 const STATUS: Record<string, { label: string; bg: string; color: string }> = {
   draft: { label: "下書き", bg: "#f1f5f9", color: "#475569" },
@@ -45,9 +46,9 @@ export function InvoicesScreen() {
       .reduce((sum, i) => sum + Number(i.total), 0);
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <ScrollView
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -140,8 +141,6 @@ export function InvoicesScreen() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  content: { padding: 14, paddingBottom: 32 },
   totals: { flexDirection: "row", gap: 8 },
   totalCard: { flex: 1, padding: 10 },
   totalLabel: { fontSize: 11, color: "#64748b" },

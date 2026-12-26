@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CalendarTotals, DayAmounts, MonthCalendar } from "@/components/MonthCalendar";
 import { DirectedAmount } from "@/components/DirectedAmount";
+import { BLANK_ENTRY, EntryFields } from "@/components/entry/EntryFields";
 import { SectionLead } from "@/components/Explain";
 import { displayName, type ViewMode } from "@/lib/shared/display-name";
 import { BUDGET_HELP } from "@/lib/shared/help-texts";
@@ -36,13 +37,6 @@ const now = new Date();
 const pad = (n: number) => String(n).padStart(2, "0");
 const INCOME_CATS = ["REVENUE"];
 const EXPENSE_CATS = ["EXPENSE", "COGS"];
-const BLANK_FORM = {
-  direction: "expense" as "income" | "expense",
-  description: "",
-  accountCode: "",
-  amount: "",
-};
-
 type Props = {
   mode: ViewMode;
   accounts: CategoryAccount[];
@@ -56,7 +50,7 @@ export function BudgetCalendar({ mode, accounts, confirmedMonths }: Props) {
   const viewYear = useFiscalYear();
   const [viewMonth, setViewMonth] = useState(now.getMonth() + 1);
   const [selectedDay, setSelectedDay] = useState<number | null>(now.getDate());
-  const [form, setForm] = useState(BLANK_FORM);
+  const [form, setForm] = useState(BLANK_ENTRY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locked = confirmedMonths.includes(viewMonth);
@@ -133,7 +127,7 @@ export function BudgetCalendar({ mode, accounts, confirmedMonths }: Props) {
     });
     setSaving(false);
     if (res.ok) {
-      setForm((f) => ({ ...BLANK_FORM, direction: f.direction, accountCode: f.accountCode }));
+      setForm((f) => ({ ...BLANK_ENTRY, direction: f.direction, accountCode: f.accountCode }));
       refresh();
     } else {
       const j = await res.json().catch(() => null);
@@ -248,65 +242,14 @@ export function BudgetCalendar({ mode, accounts, confirmedMonths }: Props) {
                 <div className="card">
                   <h3 className="text-xs font-semibold text-slate-600 mb-3">予算を追加</h3>
                   <form onSubmit={submit} className="flex flex-col gap-2.5">
-                    <div className="flex rounded-lg overflow-hidden border border-slate-200 text-xs">
-                      {(["expense", "income"] as const).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setForm((f) => ({ ...f, direction: d, accountCode: "" }))}
-                          className={`flex-1 py-1.5 font-medium transition-colors ${
-                            form.direction === d
-                              ? d === "expense"
-                                ? "bg-rose-500 text-white"
-                                : "bg-emerald-500 text-white"
-                              : "bg-white text-slate-500 hover:bg-slate-50"
-                          }`}
-                        >
-                          {d === "expense" ? "支出" : "収入"}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[10px] text-slate-500">摘要</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="例: 旅行"
-                        value={form.description}
-                        onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                        className="input-field text-xs"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[10px] text-slate-500">
-                        {form.direction === "expense" ? "支出科目" : "収入科目"}
-                      </label>
-                      <select
-                        required
-                        value={form.accountCode}
-                        onChange={(e) => setForm((f) => ({ ...f, accountCode: e.target.value }))}
-                        className="input-field text-xs"
-                      >
-                        <option value="">選択してください</option>
-                        {mainAccounts.map((a) => (
-                          <option key={a.code} value={a.code}>
-                            {a.code} {displayName(a, mode)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[10px] text-slate-500">金額（円）</label>
-                      <input
-                        type="number"
-                        required
-                        min={1}
-                        placeholder="例: 50000"
-                        value={form.amount}
-                        onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-                        className="input-field text-xs"
-                      />
-                    </div>
+                    <EntryFields
+                      form={form}
+                      onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+                      accounts={mainAccounts}
+                      accountName={(a) => displayName(a, mode)}
+                      descriptionPlaceholder="例: 旅行"
+                      amountPlaceholder="例: 50000"
+                    />
                     {error && <p className="text-xs text-red-600">{error}</p>}
                     <button type="submit" disabled={saving} className="btn-primary text-xs mt-1">
                       {saving ? "登録中..." : "登録"}

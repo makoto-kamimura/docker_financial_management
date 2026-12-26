@@ -2,8 +2,6 @@
 // 注文の CSV の取り込みは web 版だけ（PC で落とすファイルのため）。
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
   Linking,
   RefreshControl,
   ScrollView,
@@ -45,6 +43,9 @@ import {
   shopKeywords,
   shopOrderHistoryUrl,
 } from "../shared/shop-account-type";
+import { ScreenLoading } from "../components/LoadingView";
+import { confirmDelete } from "../components/confirmDelete";
+import { screenStyles } from "../components/styles";
 
 type PaymentSource = { id: number; name: string };
 
@@ -149,22 +150,11 @@ export function ShopAccountsScreen({
     }
   }
 
-  function confirmDelete(a: ShopAccount) {
-    Alert.alert("削除", `「${a.name}」を削除してよいですか？`, [
-      { text: "キャンセル", style: "cancel" },
-      {
-        text: "削除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteShopAccount(a.id);
-            await load();
-          } catch (e) {
-            Alert.alert("削除エラー", e instanceof Error ? e.message : "削除に失敗しました");
-          }
-        },
-      },
-    ]);
+  function remove(a: ShopAccount) {
+    confirmDelete("削除", `「${a.name}」を削除してよいですか？`, async () => {
+      await deleteShopAccount(a.id);
+      await load();
+    });
   }
 
   const toggleId = (list: number[], id: number) =>
@@ -173,18 +163,14 @@ export function ShopAccountsScreen({
   const bankName = new Map(banks.map((b) => [b.id, b.name]));
 
   if (loading) {
-    return (
-      <View style={s.center}>
-        <ActivityIndicator color="#4f46e5" size="large" />
-      </View>
-    );
+    return <ScreenLoading />;
   }
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
@@ -202,7 +188,7 @@ export function ShopAccountsScreen({
                 setForm({ ...BLANK_FORM, businessUse: viewMode === "sole" });
               }}
             >
-              <Text style={s.link}>＋ 追加</Text>
+              <Text style={screenStyles.link}>＋ 追加</Text>
             </TouchableOpacity>
           </View>
           {shops.length === 0 ? (
@@ -238,11 +224,11 @@ export function ShopAccountsScreen({
                   {a.note ? <Text style={s.muted}>{a.note}</Text> : null}
                   <View style={s.actions}>
                     <TouchableOpacity onPress={() => onOpenHistory(a.id)}>
-                      <Text style={s.link}>注文を見る</Text>
+                      <Text style={screenStyles.link}>注文を見る</Text>
                     </TouchableOpacity>
                     {url && (
                       <TouchableOpacity onPress={() => Linking.openURL(url)}>
-                        <Text style={s.link}>注文履歴を開く</Text>
+                        <Text style={screenStyles.link}>注文履歴を開く</Text>
                       </TouchableOpacity>
                     )}
                     <TouchableOpacity
@@ -262,10 +248,10 @@ export function ShopAccountsScreen({
                         });
                       }}
                     >
-                      <Text style={s.link}>編集</Text>
+                      <Text style={screenStyles.link}>編集</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => confirmDelete(a)}>
-                      <Text style={s.danger}>削除</Text>
+                    <TouchableOpacity onPress={() => remove(a)}>
+                      <Text style={screenStyles.danger}>削除</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -392,9 +378,6 @@ export function ShopAccountsScreen({
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { padding: 14, paddingBottom: 32 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   row: { borderTopWidth: 1, borderTopColor: "#f1f5f9", paddingVertical: 10 },
   rowHead: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
@@ -420,8 +403,6 @@ const s = StyleSheet.create({
   meta: { fontSize: 12, color: "#64748b", marginTop: 3 },
   muted: { fontSize: 11, color: "#94a3b8", lineHeight: 16, marginTop: 4 },
   actions: { flexDirection: "row", gap: 16, marginTop: 6 },
-  link: { fontSize: 12, color: "#4f46e5", fontWeight: "600" },
-  danger: { fontSize: 12, color: "#dc2626", fontWeight: "600" },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",

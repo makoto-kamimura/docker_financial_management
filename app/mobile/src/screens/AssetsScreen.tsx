@@ -4,7 +4,6 @@
 // 評価額は、入れた日の値を通り、今月より先は価値の変わり方で見積もる（shared/asset-valuation.ts）。
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   RefreshControl,
   ScrollView,
@@ -65,6 +64,8 @@ import { ASSETS_HELP, textFor } from "../shared/help-texts";
 import { digitsOnly, yenShort } from "../format";
 import { PERSONAL_ASSET_CATEGORY_LABEL, type PersonalAssetCategory } from "../shared/labels";
 import { BusinessUseSwitch } from "../components/BusinessUseControls";
+import { ScreenLoading } from "../components/LoadingView";
+import { screenStyles } from "../components/styles";
 
 const CATEGORY_OPTIONS = (
   Object.keys(PERSONAL_ASSET_CATEGORY_LABEL) as PersonalAssetCategory[]
@@ -485,11 +486,7 @@ export function AssetsScreen({ viewMode }: Props) {
     : null;
 
   if (loading) {
-    return (
-      <View style={s.center}>
-        <ActivityIndicator color="#4f46e5" size="large" />
-      </View>
-    );
+    return <ScreenLoading />;
   }
 
   const renderValueEditor = (
@@ -520,14 +517,14 @@ export function AssetsScreen({ viewMode }: Props) {
       <TouchableOpacity
         onPress={() => setEditValue({ assetId: a.id, partId, value: str(current) })}
       >
-        <Text style={s.link}>評価額を更新</Text>
+        <Text style={screenStyles.link}>評価額を更新</Text>
       </TouchableOpacity>
     );
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <ScrollView
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
@@ -692,10 +689,10 @@ export function AssetsScreen({ viewMode }: Props) {
                         setForm(toForm(a));
                       }}
                     >
-                      <Text style={s.link}>編集</Text>
+                      <Text style={screenStyles.link}>編集</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => confirmDelete(a)}>
-                      <Text style={s.danger}>削除</Text>
+                      <Text style={screenStyles.danger}>削除</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -763,7 +760,7 @@ export function AssetsScreen({ viewMode }: Props) {
                             })
                           }
                         >
-                          <Text style={s.danger}>削除</Text>
+                          <Text style={screenStyles.danger}>削除</Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -805,7 +802,7 @@ export function AssetsScreen({ viewMode }: Props) {
                   }
                   style={{ marginBottom: 8 }}
                 >
-                  <Text style={s.link}>+ 内訳を追加</Text>
+                  <Text style={screenStyles.link}>+ 内訳を追加</Text>
                 </TouchableOpacity>
                 <Text style={s.muted}>
                   合計: 取得価格{" "}
@@ -879,9 +876,6 @@ export function AssetsScreen({ viewMode }: Props) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { padding: 14, paddingBottom: 32 },
   trendHead: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -963,17 +957,6 @@ const s = StyleSheet.create({
   valueEdit: { flexDirection: "row", alignItems: "center", gap: 6 },
   valueInput: { width: 130, textAlign: "right", paddingVertical: 6 },
   actions: { flexDirection: "row", gap: 16 },
-  link: { fontSize: 12, color: "#4f46e5", fontWeight: "600" },
-  danger: { fontSize: 12, color: "#dc2626", fontWeight: "600" },
-  picker: {
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-  },
-  pickerText: { fontSize: 14, color: "#1e293b" },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",

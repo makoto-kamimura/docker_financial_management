@@ -20,6 +20,7 @@ import { useCycleMonth } from "../use-cycle-month";
 import { CycleSteps } from "./CycleSteps";
 import { MonthPills } from "./MonthPills";
 import { Button, COLORS, Notice } from "./ui";
+import { panelStyles } from "./styles";
 
 /** 差の色（有利なら緑、不利なら赤） */
 export const diffColor = (r: BudgetVarianceRow) =>
@@ -78,18 +79,18 @@ export function BudgetVarianceSection({
   );
 
   return (
-    <View style={s.card}>
-      <Text style={s.title}>予実差確認</Text>
-      <Text style={s.note}>{textFor(BUDGET_HELP.variance, viewMode)}</Text>
+    <View style={panelStyles.card}>
+      <Text style={panelStyles.title}>予実差確認</Text>
+      <Text style={panelStyles.note}>{textFor(BUDGET_HELP.variance, viewMode)}</Text>
 
       <MonthPills label="比べる月" year={year} month={month} onChange={setMonth} />
       {data && <CycleSteps status={data} onPressActuals={onOpenActuals} />}
 
-      {loading && <ActivityIndicator color={COLORS.primary} style={s.spinner} />}
+      {loading && <ActivityIndicator color={COLORS.primary} style={panelStyles.spinner} />}
       {!loading && error && <Notice tone="error">{error}</Notice>}
 
       {!loading && data && rows.length === 0 && (
-        <Text style={s.empty}>
+        <Text style={panelStyles.empty}>
           {year}年{month}月には、予算も実績もまだありません。
         </Text>
       )}
@@ -150,7 +151,7 @@ export function BudgetVarianceSection({
                 label={`${next.month}月の予算案を作る`}
                 onPress={() => onOpenConfirm(cycleKey(next.year, next.month))}
               />
-              <Text style={s.note}>
+              <Text style={panelStyles.note}>
                 差額の扱いを選んで{next.month}月の予算を確定するのは「予算の確定」タブです。
               </Text>
             </View>
@@ -202,19 +203,6 @@ export function Figure({
 }
 
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 12,
-  },
-  title: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 6 },
-  note: { fontSize: 11, color: COLORS.sub, lineHeight: 16, marginBottom: 10 },
-  empty: { fontSize: 12, color: COLORS.muted, marginVertical: 8 },
-  spinner: { marginVertical: 16 },
-
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   tile: {
     flexBasis: "47%",

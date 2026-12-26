@@ -4,11 +4,10 @@ import { withApi } from "@/lib/server/api-handler";
 import { PERSONAL_ASSET_CATEGORIES } from "@/lib/assets/personal-asset";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { zYearMonth } from "@/lib/common/zod-helpers";
-import { computeDebtSchedule } from "@/lib/shared/debt-schedule";
 import {
   buildDebtLoanData,
-  ratePercentOf,
   manualMonthlyPaymentOf,
+  debtScheduleOf,
 } from "@/lib/assets/personal-asset-debt";
 import { invalidateCache } from "@/lib/server/redis";
 import {
@@ -202,17 +201,7 @@ export const PATCH = withApi({
       return updated;
     });
     await invalidateCache(`assets:summary:${tenantId}:*`);
-    const schedule = asset.loan
-      ? computeDebtSchedule(
-          Number(asset.loan.amount),
-          asset.loan.borrowedOn,
-          asset.loan.repaymentDate,
-          new Date(),
-          ratePercentOf(Number(asset.loan.interestRate)),
-          manualMonthlyPaymentOf(asset.loan),
-          Number(asset.loan.residualValue ?? 0),
-        )
-      : null;
+    const schedule = debtScheduleOf(asset.loan);
     return NextResponse.json({ data: serializeAsset(asset, schedule) });
   },
 });

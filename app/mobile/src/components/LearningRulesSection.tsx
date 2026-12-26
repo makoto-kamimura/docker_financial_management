@@ -19,6 +19,7 @@ import { BUSINESS_USE_LABEL, isValidBusinessRatio } from "../shared/business-use
 import { ENTRY_HELP, LEARNING_RULE_TERMS } from "../shared/help-texts";
 import { AccountPickerModal } from "./CategoryPickerModal";
 import { Button, Card, EmptyText, Field, Input, Notice, Pills, SectionTitle, TermList } from "./ui";
+import { pickerStyles } from "./styles";
 
 /** 選べる科目の区分（明細に付けられる収入・支出の科目） */
 const RULE_CATEGORIES = ["REVENUE", "COGS", "EXPENSE"] as const;
@@ -217,7 +218,10 @@ export function LearningRulesSection({
               </Field>
               <Field label="科目">
                 <TouchableOpacity style={s.picker} onPress={() => setPicking(r.rowKey)}>
-                  <Text style={account ? s.pickerText : s.pickerPlaceholder} numberOfLines={1}>
+                  <Text
+                    style={account ? pickerStyles.pickerText : s.pickerPlaceholder}
+                    numberOfLines={1}
+                  >
                     {account ? `${account.code} ${displayName(account, viewMode)}` : "科目を選ぶ"}
                   </Text>
                 </TouchableOpacity>
@@ -291,7 +295,6 @@ const s = StyleSheet.create({
     paddingVertical: 9,
     backgroundColor: "#ffffff",
   },
-  pickerText: { fontSize: 14, color: "#1e293b" },
   pickerPlaceholder: { fontSize: 14, color: "#94a3b8" },
   ratioRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   ratio: { width: 80 },

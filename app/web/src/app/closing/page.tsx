@@ -9,55 +9,7 @@ import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
-
-// ── 型定義 ──────────────────────────────────────────────────────────────
-type AccountRow = {
-  accountId: number;
-  code: string;
-  name: string;
-  soleName?: string | null;
-  corporateName?: string | null;
-  category: string;
-  total: number;
-  businessRate?: number;
-  deductible?: number;
-};
-
-type Ratios = {
-  currentRatio: number | null;
-  equityRatio: number | null;
-  roa: number | null;
-  roe: number | null;
-  grossProfitRate: number | null;
-  operatingMargin: number | null;
-};
-
-type Statements = {
-  fiscalYear: number;
-  pnl: {
-    revenue: AccountRow[];
-    revenueTotal: number;
-    cogs: AccountRow[];
-    cogsTotal: number;
-    grossProfit: number;
-    expenses: AccountRow[];
-    expenseTotal: number;
-    expenseDeductible: number;
-    netIncome: number;
-  };
-  bs: {
-    assets: AccountRow[];
-    assetTotal: number;
-    liabilities: AccountRow[];
-    liabilityTotal: number;
-    equity: number;
-  };
-  ratios: Ratios;
-  trialBalance: AccountRow[];
-  monthly: Record<string, { revenue: number; cogs: number; expense: number }>;
-  businessProfile: { tradeName: string | null; ownerName: string; blueReturn: boolean } | null;
-  closeStatus: { status: string; closedAt: string | null } | null;
-};
+import type { AccountRow, Ratios, Statements } from "./statements";
 
 const yen = (v: number) => v.toLocaleString("ja-JP", { style: "currency", currency: "JPY" });
 // 利益・純資産が負のときは「−」の代わりに言葉を付ける（「損失 ￥1,234」「債務超過 ￥1,234」）

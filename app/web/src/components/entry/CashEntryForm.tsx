@@ -12,15 +12,14 @@ import { retakeHint } from "@/lib/shared/receipt-hints";
 import { BUSINESS_USE_LABEL, isValidBusinessRatio } from "@/lib/shared/business-use";
 import type { ViewMode } from "@/lib/shared/display-name";
 import type { PaymentMethod } from "@/lib/ledger/receipt-scan/types";
+import {
+  BLANK_ENTRY,
+  EntryFields,
+  SmallField,
+  type EntryForm,
+} from "@/components/entry/EntryFields";
 import { invalidateDrafts, type DraftReceipt } from "@/components/entry/receipt-drafts";
 import { EXPENSE_CATS, INCOME_CATS, type Account, type CashEntry } from "@/components/entry/types";
-
-const BLANK_FORM = {
-  description: "",
-  accountCode: "",
-  amount: "",
-  direction: "expense" as "income" | "expense",
-};
 
 const PAYMENT_WARNINGS: Partial<Record<PaymentMethod, string>> = {
   card: "カード払いのレシートのようです。カードの明細から入る分と二重に計上しないよう注意してください。",
@@ -58,10 +57,10 @@ export function CashEntryForm({
   const suggested = receipt?.result?.suggestedAccount ?? null;
   const draft = receipt?.result?.draft ?? null;
 
-  const [form, setForm] = useState(() =>
+  const [form, setForm] = useState<EntryForm>(() =>
     draft
       ? {
-          direction: "expense" as const,
+          direction: "expense",
           description: draft.merchant ?? "",
           amount: draft.total ? String(draft.total) : "",
           accountCode:
@@ -69,7 +68,7 @@ export function CashEntryForm({
               ? suggested.code
               : "",
         }
-      : BLANK_FORM,
+      : BLANK_ENTRY,
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -129,7 +128,7 @@ export function CashEntryForm({
       return;
     }
     const { data } = (await res.json()) as { data: CashEntry };
-    setForm(BLANK_FORM);
+    setForm(BLANK_ENTRY);
     setSelfMed(null);
     setSaving(false);
     invalidateActuals(queryClient);
@@ -141,77 +140,25 @@ export function CashEntryForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
       {warning && <p className="text-[10px] text-amber-700">{warning}</p>}
       {hint && <p className="text-[10px] text-amber-700">{hint}</p>}
-      <div className="flex rounded-lg overflow-hidden border border-slate-200 text-xs">
-        {(["expense", "income"] as const).map((d) => (
-          <button
-            key={d}
-            type="button"
-            onClick={() => setForm((f) => ({ ...f, direction: d, accountCode: "" }))}
-            className={`flex-1 py-1.5 font-medium transition-colors ${
-              form.direction === d
-                ? d === "expense"
-                  ? "bg-rose-500 text-white"
-                  : "bg-emerald-500 text-white"
-                : "bg-white text-slate-500 hover:bg-slate-50"
-            }`}
-          >
-            {d === "expense" ? "支出" : "収入"}
-          </button>
-        ))}
-      </div>
-      {onDateChange && (
-        <div className="flex flex-col gap-1">
-          <label className="text-[10px] text-slate-500">日付</label>
-          <input
-            type="date"
-            required
-            value={date}
-            onChange={(e) => onDateChange(e.target.value)}
-            className="input-field text-xs"
-          />
-        </div>
-      )}
-      <div className="flex flex-col gap-1">
-        <label className="text-[10px] text-slate-500">摘要</label>
-        <input
-          type="text"
-          required
-          placeholder="例: 食料品"
-          value={form.description}
-          onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-          className="input-field text-xs"
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-[10px] text-slate-500">
-          {form.direction === "expense" ? "支出科目" : "収入科目"}
-        </label>
-        <select
-          required
-          value={form.accountCode}
-          onChange={(e) => setForm((f) => ({ ...f, accountCode: e.target.value }))}
-          className="input-field text-xs"
-        >
-          <option value="">選択してください</option>
-          {mainAccounts.map((a) => (
-            <option key={a.code} value={a.code}>
-              {a.code} {a.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-[10px] text-slate-500">金額（円）</label>
-        <input
-          type="number"
-          required
-          min={1}
-          placeholder="例: 5000"
-          value={form.amount}
-          onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-          className="input-field text-xs"
-        />
-      </div>
+      <EntryFields
+        form={form}
+        onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+        accounts={mainAccounts}
+        descriptionPlaceholder="例: 食料品"
+        amountPlaceholder="例: 5000"
+      >
+        {onDateChange && (
+          <SmallField label="日付">
+            <input
+              type="date"
+              required
+              value={date}
+              onChange={(e) => onDateChange(e.target.value)}
+              className="input-field text-xs"
+            />
+          </SmallField>
+        )}
+      </EntryFields>
       {businessMode && (
         <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
           <label className="inline-flex items-center gap-1">

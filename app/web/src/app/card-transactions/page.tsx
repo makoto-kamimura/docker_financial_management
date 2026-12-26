@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/Modal";
+import { AccountCodeField } from "@/components/AccountCodeField";
 import { AppShell } from "@/components/AppShell";
 import { CardUsageTrendCharts, useCardUsageTrend } from "@/components/CardUsageTrendCharts";
 import { SectionLead } from "@/components/Explain";
@@ -334,23 +335,11 @@ export default function CardTransactionsPage() {
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">
-                紐付き勘定科目
-              </label>
-              <select
-                value={cardForm.accountCode}
-                onChange={(e) => setCardForm({ ...cardForm, accountCode: e.target.value })}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="">なし</option>
-                {ledgerAccounts.map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <AccountCodeField
+              value={cardForm.accountCode}
+              onChange={(code) => setCardForm({ ...cardForm, accountCode: code })}
+              accounts={ledgerAccounts}
+            />
             <div>
               <label className="block text-sm font-medium text-slate-600 mb-1">メモ</label>
               <input

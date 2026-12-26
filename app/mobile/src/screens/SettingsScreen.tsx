@@ -20,6 +20,7 @@ import { Button, Card, EmptyText, Input, Notice, SectionTitle, TabBar } from "..
 import { SsoCard } from "../components/SsoCard";
 import { SETTINGS_HELP } from "../shared/help-texts";
 import { CATEGORY_LABEL, categoryRank } from "../shared/labels";
+import { screenStyles } from "../components/styles";
 
 type Tab = "profile" | "tax" | "security" | "accountNames";
 const TABS = [
@@ -124,10 +125,10 @@ export function SettingsScreen() {
   );
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <TabBar tabs={TABS} value={tab} onChange={setTab} />
       <ScrollView
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -232,8 +233,6 @@ export function SettingsScreen() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  content: { padding: 14, paddingBottom: 32 },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",

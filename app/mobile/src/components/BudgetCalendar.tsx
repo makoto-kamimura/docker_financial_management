@@ -2,7 +2,7 @@
 // components/ActualsCalendar.tsx に合わせる）。日付を選んで予算を登録すると、その科目・月の予算に足され、
 // 一覧のセルの内訳に出る（GET/POST/DELETE /budget-items）。予算を確定した月は登録・削除できない。
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import {
   deleteBudgetItem,
   fetchBudgetItems,
@@ -18,6 +18,8 @@ import { AccountPickerModal } from "./CategoryPickerModal";
 import { Button, Card, Field, Input, Lead, Notice, Pills } from "./ui";
 import { CalendarTotals, DayAmounts, MonthCalendar } from "./MonthCalendar";
 import { flowLabel } from "../shared/amount-direction";
+import { confirmDelete } from "./confirmDelete";
+import { calendarStyles, pickerStyles } from "./styles";
 
 const INCOME_CATS = ["REVENUE"];
 const EXPENSE_CATS = ["EXPENSE", "COGS"];
@@ -131,26 +133,15 @@ export function BudgetCalendar({
     }
   }
 
-  function confirmDelete(i: BudgetItemRow) {
-    Alert.alert(
+  function remove(i: BudgetItemRow) {
+    confirmDelete(
       "予算を削除",
       `「${i.description}」を削除し、この月の予算から ${yen(i.amount)} を引きます。`,
-      [
-        { text: "キャンセル", style: "cancel" },
-        {
-          text: "削除",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteBudgetItem(i.id);
-              await load();
-              onChanged();
-            } catch (err) {
-              Alert.alert("削除エラー", err instanceof Error ? err.message : "削除に失敗しました");
-            }
-          },
-        },
-      ],
+      async () => {
+        await deleteBudgetItem(i.id);
+        await load();
+        onChanged();
+      },
     );
   }
 
@@ -188,30 +179,30 @@ export function BudgetCalendar({
       />
 
       {!selectedDay ? (
-        <Text style={s.hint}>カレンダーの日付をタップして予算を入力してください</Text>
+        <Text style={calendarStyles.hint}>カレンダーの日付をタップして予算を入力してください</Text>
       ) : (
         <>
           <Card>
-            <Text style={s.dayTitle}>
+            <Text style={calendarStyles.dayTitle}>
               {year}年{month}月{selectedDay}日
             </Text>
-            <Text style={s.count}>{selectedItems.length} 件の予算</Text>
+            <Text style={calendarStyles.count}>{selectedItems.length} 件の予算</Text>
             {selectedItems.map((i) => (
-              <View key={i.id} style={s.entryRow}>
+              <View key={i.id} style={calendarStyles.entryRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.entryDesc} numberOfLines={1}>
+                  <Text style={calendarStyles.entryDesc} numberOfLines={1}>
                     {i.description}
                   </Text>
-                  <Text style={s.entryAccounts} numberOfLines={1}>
+                  <Text style={calendarStyles.entryAccounts} numberOfLines={1}>
                     {accountLabel(i.account.code)}
                   </Text>
                 </View>
-                <Text style={isIncome(i) ? s.income : s.expense}>
+                <Text style={isIncome(i) ? calendarStyles.income : calendarStyles.expense}>
                   {flowLabel("budget", isIncome(i) ? 1 : -1)} {yen(i.amount)}
                 </Text>
                 {!locked && (
-                  <TouchableOpacity onPress={() => confirmDelete(i)} hitSlop={8}>
-                    <Text style={s.remove}>✕</Text>
+                  <TouchableOpacity onPress={() => remove(i)} hitSlop={8}>
+                    <Text style={calendarStyles.remove}>✕</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -222,7 +213,7 @@ export function BudgetCalendar({
             <Notice tone="info">{BUDGET_HELP.cycleLocked}</Notice>
           ) : (
             <Card>
-              <Text style={s.formTitle}>予算を追加</Text>
+              <Text style={calendarStyles.formTitle}>予算を追加</Text>
               <Pills
                 scroll={false}
                 options={[
@@ -240,8 +231,8 @@ export function BudgetCalendar({
                 />
               </Field>
               <Field label={form.direction === "expense" ? "支出科目" : "収入科目"}>
-                <TouchableOpacity style={s.picker} onPress={() => setPicking(true)}>
-                  <Text style={s.pickerText} numberOfLines={1}>
+                <TouchableOpacity style={pickerStyles.picker} onPress={() => setPicking(true)}>
+                  <Text style={pickerStyles.pickerText} numberOfLines={1}>
                     {accountLabel(form.accountCode)}
                   </Text>
                 </TouchableOpacity>
@@ -276,33 +267,3 @@ export function BudgetCalendar({
     </View>
   );
 }
-
-const s = StyleSheet.create({
-  income: { color: "#059669", fontWeight: "700" },
-  expense: { color: "#e11d48", fontWeight: "700" },
-  count: { fontSize: 11, color: "#94a3b8" },
-  hint: { textAlign: "center", color: "#94a3b8", fontSize: 13, paddingVertical: 16 },
-  dayTitle: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
-  entryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
-    marginTop: 6,
-  },
-  entryDesc: { fontSize: 13, color: "#1e293b", fontWeight: "500" },
-  entryAccounts: { fontSize: 10, color: "#94a3b8", marginTop: 2 },
-  remove: { fontSize: 13, color: "#cbd5e1", paddingHorizontal: 4 },
-  formTitle: { fontSize: 13, fontWeight: "700", color: "#475569", marginBottom: 8 },
-  picker: {
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-  },
-  pickerText: { fontSize: 14, color: "#1e293b" },
-});

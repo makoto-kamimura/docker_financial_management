@@ -24,6 +24,7 @@ import { CycleSteps, formatYmd } from "./CycleSteps";
 import { MonthPills } from "./MonthPills";
 import { Button, COLORS, Notice } from "./ui";
 import { UnassignedEntries } from "./UnassignedEntries";
+import { panelStyles } from "./styles";
 
 type Props = {
   viewMode: ViewMode;
@@ -144,14 +145,14 @@ export function ActualsConfirmSection({
     onOpenBudget && data && (() => onOpenBudget(cycleKey(data.next.year, data.next.month)));
 
   return (
-    <View style={s.card}>
-      <Text style={s.title}>実績の確定</Text>
-      <Text style={s.note}>{textFor(ENTRY_HELP.confirm, viewMode)}</Text>
+    <View style={panelStyles.card}>
+      <Text style={panelStyles.title}>実績の確定</Text>
+      <Text style={panelStyles.note}>{textFor(ENTRY_HELP.confirm, viewMode)}</Text>
 
       <MonthPills label="対象月" year={year} month={month} onChange={setMonth} />
       {data && <CycleSteps status={data} onPressBudget={onOpenBudget} />}
 
-      {loading && <ActivityIndicator color={COLORS.primary} style={s.spinner} />}
+      {loading && <ActivityIndicator color={COLORS.primary} style={panelStyles.spinner} />}
       {!loading && error && <Notice tone="error">{error}</Notice>}
 
       {!loading && data && !data.confirmedAt && (
@@ -186,7 +187,7 @@ export function ActualsConfirmSection({
       )}
 
       {!loading && data?.actuals.confirmedAt && !data.nextConfirmedAt && (
-        <Text style={s.note}>
+        <Text style={panelStyles.note}>
           次は、予算の画面で{month}月の予算と実績を比べ、{data.next.month}
           月の予算を確定します（③）。
           {openNextBudget && (
@@ -265,7 +266,7 @@ function ActualsBlock({
         </Notice>
       )}
       {rows.length === 0 ? (
-        <Text style={s.empty}>銀行口座・カード・電子マネーが登録されていません。</Text>
+        <Text style={panelStyles.empty}>銀行口座・カード・電子マネーが登録されていません。</Text>
       ) : (
         rows.map((src) => {
           const key = sourceKey(src);
@@ -353,18 +354,6 @@ function ActualsBlock({
 }
 
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 12,
-  },
-  title: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 6 },
-  note: { fontSize: 11, color: COLORS.sub, lineHeight: 16, marginBottom: 10 },
-  empty: { fontSize: 12, color: COLORS.muted, marginVertical: 8 },
-  spinner: { marginVertical: 16 },
   link: { color: COLORS.primary, textDecorationLine: "underline" },
   blocked: { fontSize: 11, color: COLORS.warn, lineHeight: 16, marginBottom: 8 },
 
