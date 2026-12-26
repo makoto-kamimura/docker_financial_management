@@ -190,13 +190,6 @@ function acquisitionPoint(input: ValuationInput, firstRecorded?: ValuationPoint)
   return { on: input.acquiredOn, value: input.acquisitionCost };
 }
 
-/** 実際の点（取得日の取得価格＋評価額の記録）を日付順に */
-export function valuationPoints(input: ValuationInput): ValuationPoint[] {
-  const recorded = recordedPoints(input);
-  const acquisition = acquisitionPoint(input, recorded[0]);
-  return acquisition ? [acquisition, ...recorded] : recorded;
-}
-
 /** 最後の点 from から date までを、価値の変わり方で見積もる */
 function project(rule: ResolvedRule, from: ValuationPoint, date: Date, lifeStart: Date): number {
   const years = (dayIndex(date) - dayIndex(from.on)) / YEAR_DAYS;

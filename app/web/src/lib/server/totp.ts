@@ -74,13 +74,6 @@ export function verifyTotpStep(
   return null;
 }
 
-// TOTP コードを検証する（前後 1 ステップの許容＝時刻ずれ対策、30 秒刻み）。
-// リプレイ防止が必要な呼び出し元（ログイン・MFA 有効化/無効化・リカバリーコード発行）は
-// verifyTotpWithReplayGuard() を使うこと。この関数は単純な真偽判定のみで再利用検出はしない。
-export function verifyTotp(secretBase32: string, code: string, window = 1, step = 30): boolean {
-  return verifyTotpStep(secretBase32, code, window, step) !== null;
-}
-
 // 認証アプリ登録用の otpauth URI を生成する
 export function otpauthUri(
   secretBase32: string,

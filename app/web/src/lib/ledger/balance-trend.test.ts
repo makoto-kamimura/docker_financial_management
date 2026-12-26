@@ -3,7 +3,6 @@ import {
   buildBalanceTrend,
   buildDailyBalanceTrend,
   shiftYm,
-  trendDates,
   trendMonths,
   ym,
 } from "./balance-trend";
@@ -113,21 +112,6 @@ describe("buildBalanceTrend", () => {
       actualThroughMonth: "2026-12",
     });
     expect(points.map((p) => p.balances[1])).toEqual([1000, 1100, 1200]);
-  });
-});
-
-describe("trendDates", () => {
-  it("前後の月を含む期間を 1 日刻みで並べる", () => {
-    const dates = trendDates(2026, 8, 1, 1);
-    expect(dates[0]).toBe("2026-07-01");
-    expect(dates[dates.length - 1]).toBe("2026-09-30");
-    expect(dates).toHaveLength(31 + 31 + 30);
-  });
-
-  it("うるう年の 2 月も日数どおりに並べる", () => {
-    const dates = trendDates(2028, 2, 0, 0);
-    expect(dates).toHaveLength(29);
-    expect(dates[28]).toBe("2028-02-29");
   });
 });
 

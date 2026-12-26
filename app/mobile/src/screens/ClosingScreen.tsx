@@ -14,7 +14,7 @@ import {
   type ClosingStatements,
   type ViewMode,
 } from "../api";
-import { Card, Notice, Pills, SectionTitle, TabBar } from "../components/ui";
+import { Card, Notice, SectionTitle, TabBar } from "../components/ui";
 import { MONTHS, yen, yenNet } from "../format";
 import { displayName } from "../shared/display-name";
 import { useFiscalYear } from "../fiscal-year";

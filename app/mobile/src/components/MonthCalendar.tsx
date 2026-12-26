@@ -17,12 +17,6 @@ export function monthGrid(year: number, month: number) {
   return { firstWeekday, daysInMonth, totalCells };
 }
 
-/** year・month を delta か月動かした年月 */
-export function shiftMonth(year: number, month: number, delta: number) {
-  const d = new Date(year, month - 1 + delta, 1);
-  return { year: d.getFullYear(), month: d.getMonth() + 1 };
-}
-
 export function MonthCalendar({
   year,
   month,

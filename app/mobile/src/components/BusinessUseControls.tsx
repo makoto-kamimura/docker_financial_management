@@ -1,12 +1,10 @@
 // 事業利用（個人事業主モードで事業の分として数える印）の部品（web 版の BusinessUseToggle・BusinessTag・
-// 未割り当ての一覧の BusinessCell・明細の一覧の「事業利用のみ」と同じ働き）。
+// 未割り当ての一覧の BusinessCell と同じ働き）。
 //   - BusinessTag: 明細の一覧に出す「事業 n%」
 //   - BusinessRatioControl: 明細の事業利用（印）と按分（%）。按分は入れ終えたときに保存する
 //   - BusinessUseSwitch: 口座・カード・資産・借入金の登録と編集の「事業利用」
-//   - useBusinessOnlyFilter: 個人事業主モードの明細の一覧を「事業利用のみ」に絞る
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
-import type { ViewMode } from "../api";
 import { BUSINESS_USE_LABEL, businessUseText, isValidBusinessRatio } from "../shared/business-use";
 import { LedgerBadge } from "./LedgerRow";
 import { COLORS, Input } from "./ui";
@@ -116,32 +114,6 @@ export function BusinessUseSwitch({
       <Text style={s.hint}>{HINTS[kind]}</Text>
     </View>
   );
-}
-
-/**
- * 個人事業主モードの明細の一覧を「事業利用のみ」に絞る（既定は絞る。切り替えで全件）。
- * 家庭・法人モードでは絞らず、切り替えも出さない
- */
-export function useBusinessOnlyFilter(viewMode: ViewMode): {
-  keep: <T extends { businessUse: boolean }>(rows: T[]) => T[];
-  toggle: ReactNode;
-} {
-  const sole = viewMode === "sole";
-  const [businessOnly, setBusinessOnly] = useState(true);
-  const active = sole && businessOnly;
-  return {
-    keep: (rows) => (active ? rows.filter((r) => r.businessUse) : rows),
-    toggle: sole ? (
-      <View style={s.row}>
-        <Switch
-          value={businessOnly}
-          onValueChange={setBusinessOnly}
-          accessibilityLabel="事業利用のみ"
-        />
-        <Text style={s.label}>事業利用のみ</Text>
-      </View>
-    ) : null,
-  };
 }
 
 const s = StyleSheet.create({

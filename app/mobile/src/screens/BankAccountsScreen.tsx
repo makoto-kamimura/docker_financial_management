@@ -25,17 +25,7 @@ import {
 } from "../api";
 import { AccountPickerModal } from "../components/CategoryPickerModal";
 import { CashFlowTrend } from "../components/CashFlowTrend";
-import {
-  Button,
-  Card,
-  Lead,
-  Field,
-  Input,
-  Notice,
-  Pills,
-  SectionTitle,
-  SheetModal,
-} from "../components/ui";
+import { Button, Card, Lead, Field, Input, Notice, Pills, SheetModal } from "../components/ui";
 import { displayName } from "../shared/display-name";
 import { BANK_HELP } from "../shared/help-texts";
 import { digitsOnly, fmtDate, fmtDateTime, yen } from "../format";
@@ -83,7 +73,6 @@ type Props = {
 };
 
 export function BankAccountsScreen({ viewMode, onOpenHistory }: Props) {
-  const now = new Date();
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
   const [accountRefs, setAccountRefs] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);

@@ -52,9 +52,6 @@ export type CycleStatus = {
 
 const ym = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
 
-/** 予算管理の「予実差確認」タブ（比べる月付き） */
-export const budgetVarianceHref = (year: number, month: number) =>
-  `/budget?tab=variance&month=${ym(year, month)}`;
 /** 予算管理の「予算の確定」タブ（予算の月付き） */
 export const budgetConfirmHref = (year: number, month: number) =>
   `/budget?tab=confirm&month=${ym(year, month)}`;

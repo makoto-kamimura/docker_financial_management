@@ -3,8 +3,6 @@
 // Web とモバイルで同じ内容を持つ（shared-with-mobile.ts）。
 
 export const BUSINESS_USE_LABEL = "事業利用";
-/** 科目ごとの按分の初期値の画面（旧・家事按分。apportionments） */
-export const BUSINESS_APPORTIONMENT_LABEL = "事業利用按分";
 
 export const BUSINESS_RATIO_MAX = 100;
 

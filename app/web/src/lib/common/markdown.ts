@@ -56,7 +56,7 @@ function isSafeUrl(url: string): boolean {
 // `*` を誤って斜体開始とみなしてしまう）
 function renderInline(escaped: string): string {
   let out = escaped;
-  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (whole, text: string, url: string) =>
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_whole, text: string, url: string) =>
     isSafeUrl(url) ? `<a href="${url}">${text}</a>` : text,
   );
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
