@@ -1,5 +1,5 @@
 import type { Loan, PersonalAsset } from "@prisma/client";
-import { computeDebtSchedule, ymIndex, type DebtSchedule } from "@/lib/shared/debt-schedule";
+import { computeDebtSchedule, type DebtSchedule } from "@/lib/shared/debt-schedule";
 
 // D-4: 実物資産の紐付け負債は Loan に一本化された。本モジュールは
 // 「旧 debtStartOn/debtPayoffDue/debtInitialAmount の API 契約」と Loan の相互変換を担う。
@@ -88,10 +88,4 @@ export function serializeAssetWithDebt(
     debtRemaining: schedule?.remaining ?? null,
     debtRemainingMonths: schedule ? schedule.totalMonths - schedule.paidMonths : null,
   };
-}
-
-// 予算オーバーレイの対象月かどうか（開始月〜解消予定月の inclusive 判定）
-export function isDebtActiveMonth(loan: Loan, year: number, month: number): boolean {
-  const ym = year * 12 + (month - 1);
-  return ym >= ymIndex(loan.borrowedOn) && ym <= ymIndex(loan.repaymentDate);
 }

@@ -123,24 +123,6 @@ export function nextDate(date: string): string {
 }
 
 /**
- * 対象年月の前後を含む日付の並び（昇順）。
- * 月次の trendMonths と同じ期間で、開始月の 1 日から終了月の末日までを 1 日刻みで返す。
- */
-export function trendDates(year: number, month: number, before: number, after: number): string[] {
-  const start = new Date(Date.UTC(year, month - 1 - before, 1));
-  const endExclusive = new Date(Date.UTC(year, month - 1 + after + 1, 1));
-  const dates: string[] = [];
-  for (
-    const cursor = new Date(start);
-    cursor < endExclusive;
-    cursor.setUTCDate(cursor.getUTCDate() + 1)
-  ) {
-    dates.push(ymd(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, cursor.getUTCDate()));
-  }
-  return dates;
-}
-
-/**
  * 日次の残高推移。
  *
  * actualThroughDate（通常は今日）までは明細の増減を積み上げた実績、それより後は

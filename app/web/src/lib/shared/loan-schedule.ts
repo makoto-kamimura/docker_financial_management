@@ -62,8 +62,6 @@ export type Loan = {
   /** 同じ返済の資金移動ルールがあるため、資金繰りにはルールの方を使っている */
   debitCoveredByRule?: boolean;
 };
-// 借入ごとの線の色（返済スケジュールのグラフと一覧の丸印で共用）
-export const LOAN_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#dc2626", "#0891b2"];
 
 // loans.interestRate / rate_changes.interestRate は小数（0.015 = 1.5%）で保持する。
 // 償還計算（amortizationSchedule 系）は年利を % で受け取るため、渡す際に 100 倍する。
@@ -298,12 +296,6 @@ export function buildScheduleData(loans: Loan[]): ChartPoint[] {
   }
 
   return points;
-}
-
-/** 返済スケジュールの横軸（"YYYY/MM"）上の今日の月 */
-export function todayLabel(): string {
-  const d = new Date();
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 /** 借入残高の推移（借入金管理の合計とローンごとのグラフ用）。月キーは "YYYY-MM" */

@@ -10,7 +10,7 @@ vi.mock("@/lib/server/prisma", () => ({
   },
 }));
 
-const { badgeFor, isHomeAccountCode, suggestConversions } =
+const { isHomeAccountCode, suggestConversions } =
   await import("@/lib/accounting/account-conversion");
 
 function acc(overrides: Partial<Account>): Account {
@@ -126,33 +126,5 @@ describe("suggestConversions", () => {
     expect(s.matchType).toBe("MANUAL");
     expect(s.corporateAccountId).toBeNull();
     expect(s.isConvertible).toBe(false);
-  });
-});
-
-describe("badgeFor", () => {
-  it("変換不可フラグがあれば unconvertible", () => {
-    expect(badgeFor({ isConvertible: false, confidenceScore: 1, corporateAccountId: 1 })).toBe(
-      "unconvertible",
-    );
-  });
-  it("変換先未確定なら manual", () => {
-    expect(badgeFor({ isConvertible: true, confidenceScore: null, corporateAccountId: null })).toBe(
-      "manual",
-    );
-  });
-  it("信頼度80%以上なら auto", () => {
-    expect(badgeFor({ isConvertible: true, confidenceScore: 0.9, corporateAccountId: 1 })).toBe(
-      "auto",
-    );
-  });
-  it("信頼度50〜79%なら review", () => {
-    expect(badgeFor({ isConvertible: true, confidenceScore: 0.6, corporateAccountId: 1 })).toBe(
-      "review",
-    );
-  });
-  it("信頼度50%未満なら manual", () => {
-    expect(badgeFor({ isConvertible: true, confidenceScore: 0.3, corporateAccountId: 1 })).toBe(
-      "manual",
-    );
   });
 });

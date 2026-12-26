@@ -110,11 +110,6 @@ export function computeKpiAt(
   };
 }
 
-// 月次系列から最新月の主要 KPI を算出する。
-export function computeLatestKpi(monthly: MonthlyByCategory[]): Kpi | null {
-  return computeKpiAt(monthly);
-}
-
 // 期（決算月で締める 1 年）の着地見込みと、その時点での達成率。
 export type AnnualOutlook = {
   /** 決算月（1〜12） */

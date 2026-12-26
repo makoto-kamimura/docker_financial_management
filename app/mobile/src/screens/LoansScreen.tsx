@@ -471,7 +471,7 @@ export function LoansScreen({ viewMode }: Props) {
           {loans.length === 0 ? (
             <EmptyText>🏦 {LOANS_HELP.empty}</EmptyText>
           ) : (
-            loans.map((l, i) => {
+            loans.map((l) => {
               const pending = pendingRateChange(l);
               const cmp = expanded[`rate-${l.id}`] ? buildRateComparison(l) : null;
               const progress = progressOf(l);

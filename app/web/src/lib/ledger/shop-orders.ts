@@ -77,5 +77,3 @@ export function toShopChargeDto(c: ChargeRow) {
     uncategorizedCount: c.items.filter((i) => i.categoryAccountId === null).length,
   };
 }
-
-export type ShopChargeDto = ReturnType<typeof toShopChargeDto>;

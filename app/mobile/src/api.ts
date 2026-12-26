@@ -54,10 +54,6 @@ let _session = "";
 // F-11: ステップ導線と整合させ、初期値は household とする（メモリ内保持のため常に起動時の既定値）
 let _viewMode: ViewMode = "household";
 
-export function getSession() {
-  return _session;
-}
-
 // メモリ上のセッションを更新し、SecureStore への永続化を行う（await 可能）。
 export async function setSession(token: string) {
   _session = token;
@@ -410,12 +406,6 @@ export async function fetchActuals(year: number, month: number): Promise<CashEnt
   return (json.data ?? []).map((e) => withBusiness({ ...e, amount: Number(e.amount) }));
 }
 
-/** 直近 200 件の現金の明細（履歴） */
-export async function fetchCashEntries(): Promise<CashEntry[]> {
-  const json = await request<{ data?: CashEntry[] }>("/actuals", "履歴の取得に失敗しました");
-  return (json.data ?? []).map((e) => withBusiness({ ...e, amount: Number(e.amount) }));
-}
-
 /** 現金の明細の登録。learn なら摘要と科目の組を学習ルールに覚える。登録した明細を返す */
 export async function postActual(data: {
   date: string;
@@ -488,8 +478,7 @@ export async function fetchReceiptScanStatus(): Promise<ReceiptScanStatus> {
   return json.data;
 }
 
-// 読み取り（Claude）と写真の送信は、通常の API より時間がかかる
-const SCAN_TIMEOUT_MS = 90_000;
+// 写真の送信は、通常の API より時間がかかる
 const UPLOAD_TIMEOUT_MS = 30_000;
 
 // expo/fetch（Expo の標準 fetch）は React Native 流の { uri, name, type } を送れない
@@ -556,40 +545,7 @@ export async function rereadReceiptDraft(id: number): Promise<void> {
   await request(`/actuals/drafts/${id}/read`, "読み取り直せませんでした", { method: "POST" });
 }
 
-/** 撮ったレシートの写真（JPEG）を読み取る。登録はしない */
-export async function scanReceipt(uri: string): Promise<ReceiptScanResult> {
-  const json = await request<{ data: ReceiptScanResult }>(
-    "/actuals/receipt-scan",
-    "読み取りに失敗しました",
-    { method: "POST", body: photoForm(uri) },
-    SCAN_TIMEOUT_MS,
-  );
-  return json.data;
-}
-
 export type SelfMedicationDraft = { amount: number; items: { name: string; amount: number }[] };
-
-/**
- * 登録した現金の明細に、レシートの写真を証憑として付ける。
- * selfMedication を渡すと、セルフメディケーション税制の対象の額と品目も残す（控除・確定申告で使う）
- */
-export async function attachActualReceipt(
-  id: number,
-  uri: string,
-  selfMedication?: SelfMedicationDraft | null,
-): Promise<void> {
-  const body = photoForm(uri);
-  if (selfMedication) {
-    body.append("selfMedicationAmount", String(selfMedication.amount));
-    body.append("selfMedicationItems", JSON.stringify(selfMedication.items));
-  }
-  await request(
-    `/actuals/${id}/receipts`,
-    "写真の保存に失敗しました",
-    { method: "POST", body },
-    UPLOAD_TIMEOUT_MS,
-  );
-}
 
 // ── 控除・確定申告の書類のファイル（GET/POST /tax-return/documents・DELETE /tax-return/documents/[id]）──
 export type TaxDocumentFile = {
@@ -1907,7 +1863,7 @@ export async function categorizeTransaction(
 // ── 実績管理の「履歴」の明細（GET /ledger/history。web 版と同じ）──────────────
 // 新しい順に limit 件ずつ。状態（全件・未割り当て・実績）・科目・事業利用のみ・期間・摘要・金額で絞り込み、
 // total は絞り込み後の件数。
-// 行の形は種別ごとの一覧（fetchCashEntries / fetchBankTransactions / fetchCardTransactions）と同じ。
+// 行の形は種別ごとの一覧（fetchActuals / fetchBankTransactions / fetchCardTransactions）と同じ。
 export type LedgerHistoryStatus = "all" | "unassigned" | "actual";
 /**
  * 期間（YYYY-MM-DD）・摘要（部分一致。全角・半角を問わない）・金額（入金・出金を問わず絶対値）の絞り込み。

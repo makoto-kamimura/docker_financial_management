@@ -10,11 +10,6 @@ import { BANK_HELP } from "../shared/help-texts";
 import { AssetValueChart, SERIES_COLORS } from "./AssetValueChart";
 import { Card, SectionTitle } from "./ui";
 
-const mmdd = (iso: string) => {
-  const [, m, d] = iso.split("-");
-  return `${Number(m)}/${Number(d)}`;
-};
-
 type Props = { reloadKey: number };
 
 export function CashFlowTrend({ reloadKey }: Props) {

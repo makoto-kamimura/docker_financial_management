@@ -4,7 +4,6 @@ import {
   computeAnnualOutlook,
   computeKpiAt,
   computeKpiBudgetAt,
-  computeLatestKpi,
   fiscalPeriodOf,
   shiftMonthKey,
   type MonthlyByCategory,
@@ -20,14 +19,14 @@ describe("categoryBucket", () => {
   });
 });
 
-describe("computeLatestKpi", () => {
+describe("computeKpiAt（対象月の指定なし）", () => {
   const monthly: MonthlyByCategory[] = [
     { key: "2025-01", revenue: 1000, cogs: 400, expense: 200 },
     { key: "2025-02", revenue: 1200, cogs: 480, expense: 240 },
   ];
 
   it("最新月の利益・利益率を算出する", () => {
-    const kpi = computeLatestKpi(monthly)!;
+    const kpi = computeKpiAt(monthly)!;
     expect(kpi.period).toBe("2025-02");
     expect(kpi.grossProfit).toBe(720); // 1200-480
     expect(kpi.grossMargin).toBeCloseTo(0.6);
@@ -36,11 +35,11 @@ describe("computeLatestKpi", () => {
   });
 
   it("当年累計(YTD)を算出する", () => {
-    expect(computeLatestKpi(monthly)!.ytd).toBe(2200); // 1000+1200
+    expect(computeKpiAt(monthly)!.ytd).toBe(2200); // 1000+1200
   });
 
   it("空配列なら null", () => {
-    expect(computeLatestKpi([])).toBeNull();
+    expect(computeKpiAt([])).toBeNull();
   });
 
   it("[F-1] 支出が収入を上回る月は operatingProfit が負になる（赤字警告の判定基準）", () => {
@@ -48,7 +47,7 @@ describe("computeLatestKpi", () => {
       { key: "2026-05", revenue: 1000, cogs: 200, expense: 300 },
       { key: "2026-06", revenue: 1000, cogs: 200, expense: 2000 },
     ];
-    const kpi = computeLatestKpi(deficitMonthly)!;
+    const kpi = computeKpiAt(deficitMonthly)!;
     expect(kpi.operatingProfit).toBeLessThan(0);
     expect(kpi.operatingProfit).toBe(-1200); // (1000-200) - 2000
   });

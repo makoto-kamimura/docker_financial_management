@@ -27,8 +27,6 @@ export type MatrixRow<T extends MatrixRecord = MatrixRecord> = {
   annual: number;
 };
 
-export const MATRIX_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-
 // 科目コードごとに 1 行へまとめる。行は科目コードの昇順で返す（呼び出し側でカテゴリ順に並べ替える）。
 export function buildFinancialMatrix<T extends MatrixRecord>(records: T[]): MatrixRow<T>[] {
   const rows = new Map<string, MatrixRow<T>>();

@@ -3,8 +3,6 @@ import { prisma } from "@/lib/server/prisma";
 
 export type ConversionMatchType = "TABLE" | "KEYWORD" | "FUZZY" | "AI_FREE" | "MANUAL";
 
-export type ConversionBadge = "auto" | "review" | "manual" | "unconvertible";
-
 export type ConversionSuggestion = {
   homeAccountId: number;
   homeCode: string;
@@ -273,17 +271,6 @@ export async function getSessionDetail(
         l.corporateAccountId != null ? (byId.get(l.corporateAccountId) ?? null) : null,
     })),
   };
-}
-
-export function badgeFor(
-  s: Pick<ConversionSuggestion, "isConvertible" | "confidenceScore" | "corporateAccountId">,
-): ConversionBadge {
-  if (!s.isConvertible) return "unconvertible";
-  if (s.corporateAccountId === null) return "manual";
-  const score = s.confidenceScore ?? 0;
-  if (score >= 0.8) return "auto";
-  if (score >= 0.5) return "review";
-  return "manual";
 }
 
 // 手動マッピングを自分専用ルールとして保存する（次回以降の自動変換で TABLE 直引きに使われる）。

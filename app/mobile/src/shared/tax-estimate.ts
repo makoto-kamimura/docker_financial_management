@@ -4,7 +4,6 @@
 import { amountFor, findRow, rateFor, type HousingRow, type TaxRules } from "./tax-rules";
 import { TAX_DOCUMENTS, type TaxDocumentId } from "./tax-documents";
 import {
-  ageAt,
   hasAdjustmentDependent,
   isHousingSpecialHousehold,
   judgeFamily,
@@ -1172,9 +1171,4 @@ export function estimateTax(
     documents,
     notes,
   };
-}
-
-/** 生年月日から 12/31 時点の年齢（画面の表示用） */
-export function selfAge(inputs: TaxInputs, year: number): number | null {
-  return inputs.selfBirthDate ? ageAt(inputs.selfBirthDate, year) : null;
 }

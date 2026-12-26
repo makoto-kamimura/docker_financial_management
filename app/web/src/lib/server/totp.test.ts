@@ -5,7 +5,6 @@ import {
   base32Encode,
   generateTotpSecret,
   otpauthUri,
-  verifyTotp,
   verifyTotpStep,
 } from "@/lib/server/totp";
 
@@ -43,18 +42,6 @@ describe("generateTotpSecret", () => {
   });
 });
 
-describe("verifyTotp", () => {
-  const secret = generateTotpSecret();
-
-  it("誤ったコードは拒否する", () => {
-    expect(verifyTotp(secret, "000000")).toBe(false);
-  });
-
-  it("生成直後のシークレットで誤コードを通さない（境界）", () => {
-    expect(verifyTotp(secret, "12")).toBe(false);
-  });
-});
-
 describe("verifyTotpStep (S-7)", () => {
   const secret = generateTotpSecret();
 
@@ -66,6 +53,10 @@ describe("verifyTotpStep (S-7)", () => {
 
   it("誤ったコードでは null を返す", () => {
     expect(verifyTotpStep(secret, "000000")).toBe(null);
+  });
+
+  it("桁数の足りないコードでは null を返す", () => {
+    expect(verifyTotpStep(secret, "12")).toBe(null);
   });
 
   it("同一コードを 2 回検証すると同一のステップ番号を返す（リプレイガードの前提）", () => {

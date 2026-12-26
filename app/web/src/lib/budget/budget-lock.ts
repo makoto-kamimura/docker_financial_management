@@ -55,14 +55,6 @@ export async function confirmedBudgetMonths(
 export const ACTUALS_LOCKED_MESSAGE =
   "この月の実績は確定済みのため変更できません。変更するには、実績管理の「実績の確定」で確定を解除してください";
 
-export async function isActualsPeriodConfirmed(
-  db: Pick<TenantDbClient, "actualsConfirmation">,
-  periodId: number,
-): Promise<boolean> {
-  const row = await db.actualsConfirmation.findUnique({ where: { periodId } });
-  return row !== null;
-}
-
 /** 実績確定済みの periodId（渡したもののうち） */
 export async function confirmedActualsPeriodIds(
   db: Pick<TenantDbClient, "actualsConfirmation">,

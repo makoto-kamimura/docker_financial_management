@@ -75,9 +75,6 @@ export async function computeLoanOverlay(
   return overlay;
 }
 
-// 後方互換のためのエイリアス（旧名: 住宅ローンのみ対象だったが、現在は全ローンを対象に計算する）。
-export const computeHousingLoanOverlay = computeLoanOverlay;
-
 // 実物資産に紐付く負債（D-4 で Loan に一本化。personal_assets.loanId 経由で参照）の月々の返済額を、
 // 支払い開始年月〜解消予定年月の予算に上乗せする額。上乗せ先はローンの予算連携先（借入金管理で選ぶ）。
 // 予算連携先が空のローンは、以前の資産側の紐付け負債科目（personal_assets.linkedAccountId）に入れる。

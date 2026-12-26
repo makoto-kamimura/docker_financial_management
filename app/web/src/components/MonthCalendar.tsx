@@ -18,12 +18,6 @@ export function monthGrid(year: number, month: number) {
   return { firstWeekday, daysInMonth, totalCells };
 }
 
-/** year・month を delta か月動かした年月 */
-export function shiftMonth(year: number, month: number, delta: number) {
-  const d = new Date(year, month - 1 + delta, 1);
-  return { year: d.getFullYear(), month: d.getMonth() + 1 };
-}
-
 function Arrow({ dir }: { dir: "prev" | "next" }) {
   return (
     <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
