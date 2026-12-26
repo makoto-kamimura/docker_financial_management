@@ -11,7 +11,6 @@ const UpdateSchema = z.object({
   bankName: z.string().min(1).optional(),
   branchName: z.string().optional().nullable(),
   accountType: z.string().optional(),
-  role: z.enum(["SALARY", "WITHDRAWAL", "SAVINGS", "OTHER"]).optional(),
   lastFour: z.string().max(4).optional().nullable(),
   accountCode: z.string().optional().nullable(),
   note: z.string().optional().nullable(),

@@ -1447,7 +1447,7 @@ AI エージェントの PR（ブランチ `claude/`）には、`automation-guar
 
 ## 21. データモデル
 
-正式な定義は `app/web/prisma/schema.prisma`（64モデル）。ここでは領域ごとに、主な列だけを示す。財務データの親のテーブルは `tenantId` を持つ（明細行・履歴などの子のテーブルは親を通してテナントに属する。勘定科目変換のテーブルはユーザーに属する）。
+正式な定義は `app/web/prisma/schema.prisma`（73モデル）。ここでは領域ごとに、主な列だけを示す。財務データの親のテーブルは `tenantId` を持つ（明細行・履歴などの子のテーブルは親を通してテナントに属する。勘定科目変換のテーブルはユーザーに属する）。
 
 ### 21.1 認証・ユーザー・テナント
 
@@ -1493,7 +1493,7 @@ AI エージェントの PR（ブランチ `claude/`）には、`automation-guar
 
 | テーブル | 主な列 | 補足 |
 |---|---|---|
-| `bank_accounts` | name, bankName, branchName, accountType, role, accountId, balanceAdjustment, balanceCheckedAt | 銀行口座の唯一の台帳。balanceCheckedAt は差額を確かめて保存した日時（0 円でも） |
+| `bank_accounts` | name, bankName, branchName, accountType, accountId, balanceAdjustment, balanceCheckedAt | 銀行口座の唯一の台帳。balanceCheckedAt は差額を確かめて保存した日時（0 円でも） |
 | `transfers` | fromAccountId, toAccountId, linkedAccountId, amount, kind, channel, label, day | 資金移動ルール |
 | `txn_category_rules` | keyword, categoryAccountId, priority, businessUse, businessRatio | 科目付けの学習ルール（事業利用も持てる。null は決めない） |
 | `linked_accounts` | name, type（CREDIT_CARD / DEBIT_CARD / PREPAID_CARD / E_MONEY）, institution, lastFour, accountId | カード・電子マネー |
@@ -1512,7 +1512,6 @@ AI エージェントの PR（ブランチ `claude/`）には、`automation-guar
 | `personal_asset_parts` | assetId, name, category, acquisitionCost, currentValue, valuationMethod, valuationRate, usefulLifeYears, buildingStructure, sortOrder | 実物資産の内訳（土地と建物など）。資産を消すと一緒に消える |
 | `personal_asset_valuations` | assetId, partId, valuedOn, value, rule | 評価額の記録（手で入れた値と、価値の変わり方を変えたときの見積もり）。rule はその日から効く変わり方で、null は今の設定。partId が null の行は資産そのもの。同じ日に入れ直すと置き換える |
 | `loans` | lenderName, amount, interestRate, borrowedOn, repaymentDate, remainingAmount, status, loanType, linkedAccountId, monthlyPayment, residualValue, monthlyPaymentIsManual, debitBankAccountId, debitDay | debit* は返済の引き落とし口座と日（残高の推移の見込みに自動で並べる） |
-| `recurring_suggestion_dismissals` | bankAccountId, signature | 使っていない（「毎月の入出金」の候補で非表示にしたもの。候補の機能は削除した）。`[tenantId, bankAccountId, signature]` 一意 |
 | `loan_interest_rate_changes` | loanId, effectiveOn, interestRate, previousRate, monthlyPayment, previousMonthlyPayment, calculatedMonthlyPayment, note | `[loanId, effectiveOn]` 一意 |
 | `loan_repayments` | loanId, repaidOn, principal, interest, totalAmount | |
 
@@ -1568,7 +1567,6 @@ AI エージェントの PR（ブランチ `claude/`）には、`automation-guar
 | AccountCategory | REVENUE, COGS, EXPENSE, PROFIT, ASSET, LIABILITY, OTHER |
 | ForecastMethod | MOVING_AVERAGE, LINEAR_REGRESSION, GROWTH_RATE, HOLT, HOLT_WINTERS |
 | ForecastScenario | OPTIMISTIC, BASE, PESSIMISTIC |
-| BankAccountRole | SALARY, WITHDRAWAL, SAVINGS, OTHER |
 | TransferKind | MANUAL, AUTO |
 | TransferChannel | BANK_TRANSFER, AUTO_DEBIT, CARD_PAYMENT, INCOME, EXPENSE |
 | TxnSource | MANUAL, CSV, SYNC |

@@ -757,7 +757,6 @@ async function main() {
       name: "給与口座",
       bankName: "三菱UFJ銀行",
       branchName: "新宿支店",
-      role: "SALARY",
     },
   });
   const withdrawalAcc = await prisma.bankAccount.upsert({
@@ -768,13 +767,12 @@ async function main() {
       name: "生活費口座",
       bankName: "みずほ銀行",
       branchName: "渋谷支店",
-      role: "WITHDRAWAL",
     },
   });
   const savingsAcc = await prisma.bankAccount.upsert({
     where: { id: 3 },
     update: {},
-    create: { tenantId: tid, name: "貯蓄口座", bankName: "住信SBIネット銀行", role: "SAVINGS" },
+    create: { tenantId: tid, name: "貯蓄口座", bankName: "住信SBIネット銀行" },
   });
 
   const transferList = [
@@ -1116,7 +1114,6 @@ async function main() {
       name: "事業用口座",
       bankName: "三井住友銀行",
       branchName: "渋谷支店",
-      role: "SALARY",
     },
   });
   const soleTaxAcc = await prisma.bankAccount.upsert({
@@ -1127,7 +1124,6 @@ async function main() {
       tenantId: tid,
       name: "納税積立口座",
       bankName: "ゆうちょ銀行",
-      role: "SAVINGS",
     },
   });
 
@@ -2483,7 +2479,6 @@ async function main() {
       name: "法人普通預金",
       bankName: "三菱UFJ銀行",
       branchName: "新宿法人営業部",
-      role: "SALARY",
     },
   });
   const corpSavingsAcc = await prisma.bankAccount.upsert({
@@ -2494,7 +2489,6 @@ async function main() {
       tenantId: tid,
       name: "法人積立口座",
       bankName: "住信SBIネット銀行",
-      role: "SAVINGS",
     },
   });
 
