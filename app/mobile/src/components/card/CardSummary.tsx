@@ -16,6 +16,7 @@ import { CARD_HELP } from "../../shared/help-texts";
 import { LINKED_ACCOUNT_TYPE_LABELS } from "../../shared/linked-account-type";
 import { AssetValueChart, SERIES_COLORS } from "../AssetValueChart";
 import { Button, Card, SectionTitle } from "../ui";
+import { screenStyles } from "../styles";
 
 export function CardSummary({
   accounts,
@@ -144,13 +145,13 @@ export function CardSummary({
                 )}
                 <View style={s.actions}>
                   <TouchableOpacity onPress={() => onOpenHistory(a.id)}>
-                    <Text style={s.link}>明細を見る</Text>
+                    <Text style={screenStyles.link}>明細を見る</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => onEdit(a)}>
-                    <Text style={s.link}>編集</Text>
+                    <Text style={screenStyles.link}>編集</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => onDelete(a)}>
-                    <Text style={s.danger}>削除</Text>
+                    <Text style={screenStyles.danger}>削除</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -189,6 +190,4 @@ const s = StyleSheet.create({
   detail: { fontSize: 11, color: "#64748b", marginTop: 2 },
   linked: { fontSize: 11, color: "#4f46e5", fontWeight: "600", marginTop: 2 },
   actions: { flexDirection: "row", gap: 16, marginTop: 8 },
-  link: { fontSize: 12, color: "#4f46e5", fontWeight: "600" },
-  danger: { fontSize: 12, color: "#dc2626", fontWeight: "600" },
 });

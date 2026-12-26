@@ -2,50 +2,59 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-
-// ── 型定義 ──────────────────────────────────────────────────────────────
-type AccountRow = {
-  accountId: number;
-  code: string;
-  name: string;
-  category: string;
-  total: number;
-  businessRate?: number;
-  deductible?: number;
-};
-type Statements = {
-  fiscalYear: number;
-  pnl: {
-    revenue: AccountRow[];
-    revenueTotal: number;
-    cogs: AccountRow[];
-    cogsTotal: number;
-    grossProfit: number;
-    expenses: AccountRow[];
-    expenseTotal: number;
-    expenseDeductible: number;
-    netIncome: number;
-  };
-  bs: {
-    assets: AccountRow[];
-    assetTotal: number;
-    liabilities: AccountRow[];
-    liabilityTotal: number;
-    equity: number;
-  };
-  monthly: Record<string, { revenue: number; cogs: number; expense: number }>;
-  businessProfile: {
-    tradeName: string | null;
-    ownerName: string;
-    blueReturn: boolean;
-    taxationType: string;
-    invoiceNumber: string | null;
-    openedOn: string | null;
-  } | null;
-  closeStatus: { status: string; closedAt: string | null } | null;
-};
+import { PrintButtons } from "../PrintButtons";
+import type { AccountRow, Statements } from "../statements";
 
 const yen = (v: number) => Math.abs(v).toLocaleString("ja-JP");
+
+/** 収支の区分（見出し・科目ごとの金額・合計） */
+function PlSection({
+  title,
+  rows,
+  totalLabel,
+  total,
+}: {
+  title: string;
+  rows: AccountRow[];
+  totalLabel: string;
+  total: number;
+}) {
+  return (
+    <>
+      <tr>
+        <td colSpan={3} style={{ background: "#dbe4ff", fontWeight: "bold", padding: "4px 6px" }}>
+          【{title}】
+        </td>
+      </tr>
+      {rows.map((a) => (
+        <tr key={a.accountId}>
+          <td style={{ textAlign: "center", fontSize: "9pt" }}>{a.code}</td>
+          <td>{a.name}</td>
+          <td className="amount">{yen(a.total)}</td>
+        </tr>
+      ))}
+      <tr className="total-row">
+        <td colSpan={2} style={{ textAlign: "right" }}>
+          {totalLabel}
+        </td>
+        <td className="amount">{yen(total)}</td>
+      </tr>
+    </>
+  );
+}
+
+/** 貸借対照表の科目ごとの行 */
+function BsRows({ rows }: { rows: AccountRow[] }) {
+  return rows.map((a) => (
+    <tr key={a.accountId}>
+      <td>
+        {a.name}
+        <span style={{ fontSize: "8pt", color: "#666", marginLeft: "4px" }}>{a.code}</span>
+      </td>
+      <td className="amount">{yen(a.total)}</td>
+    </tr>
+  ));
+}
 
 function PrintPage() {
   const searchParams = useSearchParams();
@@ -99,20 +108,7 @@ function PrintPage() {
       `}</style>
 
       {/* 印刷ボタン */}
-      <div className="no-print fixed top-4 right-4 flex gap-2 z-50">
-        <button
-          onClick={() => window.print()}
-          className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg shadow hover:bg-indigo-700"
-        >
-          🖨 印刷 / PDF保存
-        </button>
-        <button
-          onClick={() => window.close()}
-          className="px-4 py-2 border border-gray-300 text-sm rounded-lg shadow hover:bg-gray-50"
-        >
-          閉じる
-        </button>
-      </div>
+      <PrintButtons />
 
       <div className="max-w-4xl mx-auto p-8">
         {/* ─────────────────────────── 表紙 ─────────────────────────── */}
@@ -245,53 +241,21 @@ function PrintPage() {
             </thead>
             <tbody>
               {/* 収入 */}
-              <tr>
-                <td
-                  colSpan={3}
-                  style={{ background: "#dbe4ff", fontWeight: "bold", padding: "4px 6px" }}
-                >
-                  【収入金額】
-                </td>
-              </tr>
-              {pnl.revenue.map((a) => (
-                <tr key={a.accountId}>
-                  <td style={{ textAlign: "center", fontSize: "9pt" }}>{a.code}</td>
-                  <td>{a.name}</td>
-                  <td className="amount">{yen(a.total)}</td>
-                </tr>
-              ))}
-              <tr className="total-row">
-                <td colSpan={2} style={{ textAlign: "right" }}>
-                  収入合計
-                </td>
-                <td className="amount">{yen(pnl.revenueTotal)}</td>
-              </tr>
+              <PlSection
+                title="収入金額"
+                rows={pnl.revenue}
+                totalLabel="収入合計"
+                total={pnl.revenueTotal}
+              />
 
               {/* 売上原価 */}
               {pnl.cogs.length > 0 && (
-                <>
-                  <tr>
-                    <td
-                      colSpan={3}
-                      style={{ background: "#dbe4ff", fontWeight: "bold", padding: "4px 6px" }}
-                    >
-                      【売上原価】
-                    </td>
-                  </tr>
-                  {pnl.cogs.map((a) => (
-                    <tr key={a.accountId}>
-                      <td style={{ textAlign: "center", fontSize: "9pt" }}>{a.code}</td>
-                      <td>{a.name}</td>
-                      <td className="amount">{yen(a.total)}</td>
-                    </tr>
-                  ))}
-                  <tr className="total-row">
-                    <td colSpan={2} style={{ textAlign: "right" }}>
-                      原価合計
-                    </td>
-                    <td className="amount">{yen(pnl.cogsTotal)}</td>
-                  </tr>
-                </>
+                <PlSection
+                  title="売上原価"
+                  rows={pnl.cogs}
+                  totalLabel="原価合計"
+                  total={pnl.cogsTotal}
+                />
               )}
 
               {/* 売上総利益 */}
@@ -402,17 +366,7 @@ function PrintPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {bs.assets.map((a) => (
-                      <tr key={a.accountId}>
-                        <td>
-                          {a.name}
-                          <span style={{ fontSize: "8pt", color: "#666", marginLeft: "4px" }}>
-                            {a.code}
-                          </span>
-                        </td>
-                        <td className="amount">{yen(a.total)}</td>
-                      </tr>
-                    ))}
+                    <BsRows rows={bs.assets} />
                     <tr className="total-row">
                       <td>資産合計</td>
                       <td className="amount">{yen(bs.assetTotal)}</td>
@@ -428,17 +382,7 @@ function PrintPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {bs.liabilities.map((a) => (
-                      <tr key={a.accountId}>
-                        <td>
-                          {a.name}
-                          <span style={{ fontSize: "8pt", color: "#666", marginLeft: "4px" }}>
-                            {a.code}
-                          </span>
-                        </td>
-                        <td className="amount">{yen(a.total)}</td>
-                      </tr>
-                    ))}
+                    <BsRows rows={bs.liabilities} />
                     <tr className="total-row">
                       <td>負債合計</td>
                       <td className="amount">{yen(bs.liabilityTotal)}</td>

@@ -18,6 +18,7 @@ import { Card, Notice, Pills, SectionTitle, TabBar } from "../components/ui";
 import { MONTHS, yen, yenNet } from "../format";
 import { displayName } from "../shared/display-name";
 import { useFiscalYear } from "../fiscal-year";
+import { screenStyles } from "../components/styles";
 
 type Tab = "pnl" | "bs" | "monthly" | "trial" | "ratios";
 const TABS = [
@@ -155,8 +156,8 @@ export function ClosingScreen({ viewMode }: Props) {
 
   return (
     <ScrollView
-      style={s.root}
-      contentContainerStyle={s.content}
+      style={screenStyles.root}
+      contentContainerStyle={screenStyles.content}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -391,8 +392,6 @@ export function ClosingScreen({ viewMode }: Props) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  content: { padding: 14, paddingBottom: 32 },
   status: {
     alignSelf: "flex-start",
     fontSize: 11,

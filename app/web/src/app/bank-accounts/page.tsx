@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Modal } from "@/components/Modal";
+import { AccountCodeField } from "@/components/AccountCodeField";
 import { AppShell } from "@/components/AppShell";
 import { CashFlowTrendCharts } from "@/components/CashFlowTrendCharts";
 import { SectionLead } from "@/components/Explain";
@@ -439,23 +440,11 @@ function BankAccountsContent() {
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">
-                紐付き勘定科目
-              </label>
-              <select
-                value={accountForm.accountCode}
-                onChange={(e) => setAccountForm((f) => ({ ...f, accountCode: e.target.value }))}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="">なし</option>
-                {assetAccounts.map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <AccountCodeField
+              value={accountForm.accountCode}
+              onChange={(code) => setAccountForm((f) => ({ ...f, accountCode: code }))}
+              accounts={assetAccounts}
+            />
             <div>
               <label className="block text-sm font-medium text-slate-600 mb-1">メモ</label>
               <input
@@ -554,23 +543,11 @@ function BankAccountsContent() {
                 </span>
               </p>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 mb-1">
-                紐付き勘定科目
-              </label>
-              <select
-                value={editAccount.accountCode}
-                onChange={(e) => setEditAccount({ ...editAccount, accountCode: e.target.value })}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="">なし</option>
-                {assetAccounts.map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <AccountCodeField
+              value={editAccount.accountCode}
+              onChange={(code) => setEditAccount({ ...editAccount, accountCode: code })}
+              accounts={assetAccounts}
+            />
             <BusinessUseToggle
               kind="account"
               checked={editAccount.businessUse}

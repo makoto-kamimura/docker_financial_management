@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { fetchNetWorthSummary, type NetWorthSummary } from "../api";
 import { yenShort } from "../format";
 import { ASSETS_HELP } from "../shared/help-texts";
-import { COLORS } from "./ui";
+import { panelStyles } from "./styles";
 
 /** 「2026年8月末時点」「2026年10月6日時点」 */
 function asOfLabel(s: NetWorthSummary) {
@@ -31,20 +31,20 @@ export function NetWorthSummaryCard({
 
   if (!data) return null;
   return (
-    <View style={s.card}>
-      <Text style={s.title}>総資産サマリ（{asOfLabel(data)}）</Text>
-      <Text style={s.note}>{ASSETS_HELP.netWorth}</Text>
-      <View style={s.stats}>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>総資産</Text>
+    <View style={panelStyles.card}>
+      <Text style={panelStyles.title}>総資産サマリ（{asOfLabel(data)}）</Text>
+      <Text style={panelStyles.note}>{ASSETS_HELP.netWorth}</Text>
+      <View style={panelStyles.stats}>
+        <View style={panelStyles.stat}>
+          <Text style={panelStyles.statLabel}>総資産</Text>
           <Text style={[s.statValue, { color: "#059669" }]}>{yenShort(data.totalAssets)}</Text>
         </View>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>総負債</Text>
+        <View style={panelStyles.stat}>
+          <Text style={panelStyles.statLabel}>総負債</Text>
           <Text style={[s.statValue, { color: "#e11d48" }]}>{yenShort(data.totalLiabilities)}</Text>
         </View>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>純資産</Text>
+        <View style={panelStyles.stat}>
+          <Text style={panelStyles.statLabel}>純資産</Text>
           <Text style={[s.statValue, { color: data.netWorth >= 0 ? "#4f46e5" : "#dc2626" }]}>
             {/* 負のときは「−」の代わりに「債務超過」を付ける */}
             {data.netWorth < 0 ? `債務超過 ${yenShort(-data.netWorth)}` : yenShort(data.netWorth)}
@@ -65,19 +65,6 @@ export function NetWorthSummaryCard({
 }
 
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 12,
-  },
-  title: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 6 },
-  note: { fontSize: 11, color: COLORS.sub, lineHeight: 16, marginBottom: 10 },
-  stats: { flexDirection: "row", marginBottom: 10 },
-  stat: { flex: 1 },
-  statLabel: { fontSize: 11, color: "#64748b", marginBottom: 2 },
   statValue: { fontSize: 17, fontWeight: "700" },
   breakdown: {
     flexDirection: "row",

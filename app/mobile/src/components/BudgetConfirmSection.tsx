@@ -44,6 +44,7 @@ import { AccountPickerModal } from "./CategoryPickerModal";
 import { CycleSteps } from "./CycleSteps";
 import { MonthPills } from "./MonthPills";
 import { Button, COLORS, Input, Notice, Pills, TermList } from "./ui";
+import { panelStyles } from "./styles";
 
 const TREATMENTS: { value: VarianceTreatment; label: string }[] = [
   { value: "none", label: "何もしない" },
@@ -468,9 +469,9 @@ export function BudgetConfirmSection({
   };
 
   return (
-    <View style={s.card}>
-      <Text style={s.title}>予算の確定</Text>
-      <Text style={s.note}>{textFor(BUDGET_HELP.confirm, viewMode)}</Text>
+    <View style={panelStyles.card}>
+      <Text style={panelStyles.title}>予算の確定</Text>
+      <Text style={panelStyles.note}>{textFor(BUDGET_HELP.confirm, viewMode)}</Text>
 
       {/* 予算の月と、比べる月から見た確定状況（① 比べる月の予算 → ② 実績 → ③ この月の予算） */}
       <MonthPills label="予算の月" year={year} month={month} onChange={setMonth} />
@@ -493,7 +494,7 @@ export function BudgetConfirmSection({
         </>
       )}
 
-      {loading && <ActivityIndicator color={COLORS.primary} style={s.spinner} />}
+      {loading && <ActivityIndicator color={COLORS.primary} style={panelStyles.spinner} />}
       {!loading && error && <Notice tone="error">{error}</Notice>}
 
       {!loading && initial && month !== null && (
@@ -516,7 +517,7 @@ export function BudgetConfirmSection({
 
       {!loading && estimateMode && month !== null && (
         <>
-          <Text style={s.note}>
+          <Text style={panelStyles.note}>
             {prev?.month}
             月の予算がまだ確定していないため、前の月の予実差からは予算案を作れません。代わりに、
             {estimate ? estimate.months.map((m) => `${m.month}月`).join("・") : "前の 3 か月"}
@@ -526,10 +527,10 @@ export function BudgetConfirmSection({
           </Text>
           {estimateError && <Notice tone="error">{estimateError}</Notice>}
           {!estimate && !estimateError && (
-            <ActivityIndicator color={COLORS.primary} style={s.spinner} />
+            <ActivityIndicator color={COLORS.primary} style={panelStyles.spinner} />
           )}
           {estimate && estimateRows.length === 0 && (
-            <Text style={s.empty}>
+            <Text style={panelStyles.empty}>
               実績のある科目がありません。「科目を追加」で科目を足して金額を入れてください。
             </Text>
           )}
@@ -650,7 +651,7 @@ export function BudgetConfirmSection({
               {label}の予算は確定済みです。{BUDGET_HELP.cycleLocked}
             </Notice>
           ) : (
-            <Text style={s.note}>
+            <Text style={panelStyles.note}>
               {prev.month}月の予算と実績の差について、科目ごとに扱いを選ぶと{month}
               月の予算案に反映されます。科目の間で予算を移す（流用する）ときは、案の金額を直接書き換えてください。ローン返済などの自動反映は、案には含めず表示のときに上乗せされます。
             </Text>
@@ -697,7 +698,7 @@ export function BudgetConfirmSection({
           <TermList terms={BUDGET_HELP.cycleTreatments} label="差額の扱いの説明" />
 
           {data.rows.length === 0 && extraPlan.length === 0 && (
-            <Text style={s.empty}>
+            <Text style={panelStyles.empty}>
               {prev.month}月と{month}月には、予算も実績もまだありません。
             </Text>
           )}
@@ -793,7 +794,7 @@ export function BudgetConfirmSection({
                 )}
               </Text>
             )}
-            <Text style={s.note}>
+            <Text style={panelStyles.note}>
               確定した予算は、{month}月の実績と比べる基準になります。{month}
               月が終わって明細がそろったら、実績の画面で{month}
               月の実績を確定（②）し、「予実差確認」で見比べてから、ここで翌月を選んで同じ手順で進めます。
@@ -830,19 +831,7 @@ export function BudgetConfirmSection({
 }
 
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 12,
-  },
-  title: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 6 },
-  note: { fontSize: 11, color: COLORS.sub, lineHeight: 16, marginBottom: 10 },
   hint: { fontSize: 11, color: COLORS.muted, lineHeight: 16, marginTop: 4 },
-  empty: { fontSize: 12, color: COLORS.muted, marginVertical: 8 },
-  spinner: { marginVertical: 16 },
 
   sideBtn: { alignSelf: "flex-start", marginBottom: 10 },
   link: { color: COLORS.primary, textDecorationLine: "underline" },

@@ -19,6 +19,7 @@ import {
   type AssetRef,
   type BankAccountRef,
 } from "@/components/loans/types";
+import { DebitFields, LinkedAccountField } from "@/components/loans/LoanLinkFields";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { BusinessUseToggle } from "@/components/BusinessUseToggle";
 
@@ -161,26 +162,12 @@ export function LoanAddModal({
         </div>
         {/* 予算連携は住宅ローン以外（カーローン等）でも使えるよう常に表示する */}
         <>
-          <div>
-            <label className="block text-sm font-medium text-slate-600 mb-1">
-              予算連携先科目（住宅ローンは家賃、カーローンは自動車ローン返済）
-            </label>
-            <select
-              value={newLoan.linkedAccountCode}
-              onChange={(e) => setNewLoan((f) => ({ ...f, linkedAccountCode: e.target.value }))}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-            >
-              <option value="">選択してください</option>
-              {accounts
-                .filter((a) => a.category === "EXPENSE" || a.category === "LIABILITY")
-                .map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.code} {a.name}
-                  </option>
-                ))}
-            </select>
-            <p className="text-xs text-slate-400 mt-1">{LOANS_HELP.linkedAccount}</p>
-          </div>
+          <LinkedAccountField
+            value={newLoan.linkedAccountCode}
+            onChange={(patch) => setNewLoan((f) => ({ ...f, ...patch }))}
+            accounts={accounts}
+            emptyLabel="選択してください"
+          />
           <div>
             <label className="block text-sm font-medium text-slate-600 mb-1">
               月々の返済額（円）
@@ -196,38 +183,11 @@ export function LoanAddModal({
             </p>
           </div>
         </>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium text-slate-600 mb-1">引き落とし口座</label>
-            <select
-              value={newLoan.debitBankAccountId}
-              onChange={(e) => setNewLoan((f) => ({ ...f, debitBankAccountId: e.target.value }))}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-            >
-              <option value="">指定しない</option>
-              {bankAccounts.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-600 mb-1">
-              引き落とし日（毎月）
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={31}
-              placeholder="27"
-              value={newLoan.debitDay}
-              onChange={(e) => setNewLoan((f) => ({ ...f, debitDay: e.target.value }))}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-        <p className="text-xs text-slate-400 -mt-2">{LOANS_HELP.debit}</p>
+        <DebitFields
+          form={newLoan}
+          onChange={(patch) => setNewLoan((f) => ({ ...f, ...patch }))}
+          bankAccounts={bankAccounts}
+        />
         <div>
           <label className="block text-sm font-medium text-slate-600 mb-1">残価（円）</label>
           <input
@@ -505,26 +465,12 @@ export function LoanEditModal({
             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-600 mb-1">
-            予算連携先科目（住宅ローンは家賃、カーローンは自動車ローン返済）
-          </label>
-          <select
-            value={editForm.linkedAccountCode}
-            onChange={(e) => setEditForm((f) => ({ ...f, linkedAccountCode: e.target.value }))}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-          >
-            <option value="">連携なし</option>
-            {accounts
-              .filter((a) => a.category === "EXPENSE" || a.category === "LIABILITY")
-              .map((a) => (
-                <option key={a.code} value={a.code}>
-                  {a.code} {a.name}
-                </option>
-              ))}
-          </select>
-          <p className="text-xs text-slate-400 mt-1">{LOANS_HELP.linkedAccount}</p>
-        </div>
+        <LinkedAccountField
+          value={editForm.linkedAccountCode}
+          onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
+          accounts={accounts}
+          emptyLabel="連携なし"
+        />
         <div>
           <label className="flex items-center gap-1.5 text-sm font-medium text-slate-600 mb-1">
             月々の返済額（円）
@@ -556,38 +502,11 @@ export function LoanEditModal({
             入力すると毎月はこの額を除いた分だけを償却し、最終回に残価が残る計算になります。
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium text-slate-600 mb-1">引き落とし口座</label>
-            <select
-              value={editForm.debitBankAccountId}
-              onChange={(e) => setEditForm((f) => ({ ...f, debitBankAccountId: e.target.value }))}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-            >
-              <option value="">指定しない</option>
-              {bankAccounts.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-600 mb-1">
-              引き落とし日（毎月）
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={31}
-              placeholder="27"
-              value={editForm.debitDay}
-              onChange={(e) => setEditForm((f) => ({ ...f, debitDay: e.target.value }))}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-        <p className="text-xs text-slate-400 -mt-2">{LOANS_HELP.debit}</p>
+        <DebitFields
+          form={editForm}
+          onChange={(patch) => setEditForm((f) => ({ ...f, ...patch }))}
+          bankAccounts={bankAccounts}
+        />
         <div>
           <label className="block text-sm font-medium text-slate-600 mb-1">
             この借入で買った資産

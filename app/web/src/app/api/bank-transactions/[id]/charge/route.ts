@@ -4,8 +4,8 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { assertNotShopLinked } from "@/lib/ledger/shop-link";
 import { badRequest, notFound } from "@/lib/server/api-error";
-import { BANK, CARD, ENTRY_REFS_INCLUDE, toBankTxn, UNPAIRED } from "@/lib/ledger/ledger-entries";
-import { validateChargePair } from "@/lib/ledger/charge-link";
+import { BANK, ENTRY_REFS_INCLUDE, toBankTxn, UNPAIRED } from "@/lib/ledger/ledger-entries";
+import { findChargePair, pairedCardTxnIds } from "@/lib/ledger/charge-pair";
 import { isChargeableType, SETTLEMENT_CARD_TYPE } from "@/lib/shared/linked-account-type";
 import { normalizeKeyword } from "@/lib/ledger/banktxn-import";
 import { invalidateCache } from "@/lib/server/redis";
@@ -84,42 +84,14 @@ export const PATCH = withApi({
       }
 
       if (body.pairTxnId) {
-        await assertNotShopLinked(db, [body.pairTxnId], "チャージにできません");
-        const pair = await db.financialRecord.findFirst({
-          where: { id: body.pairTxnId, ...CARD },
-          select: {
-            id: true,
-            cardAccountId: true,
-            periodId: true,
-            chargeGroupId: true,
-            chargeToCardId: true,
-          },
-        });
-        if (!pair) throw notFound("チャージ先の明細が見つかりません");
-        const pairError = validateChargePair(
-          {
-            id: pair.id,
-            accountId: pair.cardAccountId!,
-            chargeGroupId: pair.chargeGroupId,
-            transferToAccountId: pair.chargeToCardId,
-          },
-          target.id,
-        );
-        if (pairError) throw badRequest(pairError);
+        const pair = await findChargePair(db, body.pairTxnId, target.id);
         pairTxnId = pair.id;
         pairPeriodId = pair.periodId;
       }
     }
 
     // 既に対になっているチャージ先の明細（解除・付け替えのときに一緒に外す）
-    const previousPairIds = txn.chargeGroupId
-      ? (
-          await db.financialRecord.findMany({
-            where: { chargeGroupId: txn.chargeGroupId, ...CARD },
-            select: { id: true },
-          })
-        ).map((t) => t.id)
-      : [];
+    const previousPairIds = await pairedCardTxnIds(db, txn.chargeGroupId, id);
 
     // チャージにすると科目が外れて実績から抜けるので、実績を確定済みの月の明細は変えられない
     await assertActualsPeriodsEditable(db, [

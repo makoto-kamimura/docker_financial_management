@@ -6,7 +6,7 @@ import { fetchLoanSummary, type LoanSummary } from "../api";
 import { yenShort } from "../format";
 import { DASHBOARD_HELP } from "../shared/help-texts";
 import { LOAN_TYPE_LABEL } from "../shared/labels";
-import { COLORS } from "./ui";
+import { panelStyles } from "./styles";
 
 /** 「2026年8月末時点」「2026年10月6日時点」 */
 function asOfLabel(s: LoanSummary) {
@@ -26,20 +26,20 @@ export function LoanSummaryCard({ period, refreshKey }: { period: string; refres
 
   if (!data || data.loans.length === 0) return null;
   return (
-    <View style={s.card}>
-      <Text style={s.title}>総借入サマリ（{asOfLabel(data)}）</Text>
-      <Text style={s.note}>{DASHBOARD_HELP.loanSummary}</Text>
-      <View style={s.stats}>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>借入残高</Text>
+    <View style={panelStyles.card}>
+      <Text style={panelStyles.title}>総借入サマリ（{asOfLabel(data)}）</Text>
+      <Text style={panelStyles.note}>{DASHBOARD_HELP.loanSummary}</Text>
+      <View style={panelStyles.stats}>
+        <View style={panelStyles.stat}>
+          <Text style={panelStyles.statLabel}>借入残高</Text>
           <Text style={[s.statValue, { color: "#e11d48" }]}>{yenShort(data.totalBalance)}</Text>
         </View>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>月々の返済額</Text>
+        <View style={panelStyles.stat}>
+          <Text style={panelStyles.statLabel}>月々の返済額</Text>
           <Text style={s.statValue}>{yenShort(data.totalMonthlyPayment)}</Text>
         </View>
-        <View style={s.stat}>
-          <Text style={s.statLabel}>借入総額</Text>
+        <View style={panelStyles.stat}>
+          <Text style={panelStyles.statLabel}>借入総額</Text>
           <Text style={s.statValue}>{yenShort(data.totalBorrowed)}</Text>
         </View>
       </View>
@@ -60,19 +60,6 @@ export function LoanSummaryCard({ period, refreshKey }: { period: string; refres
 }
 
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 12,
-  },
-  title: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 6 },
-  note: { fontSize: 11, color: COLORS.sub, lineHeight: 16, marginBottom: 10 },
-  stats: { flexDirection: "row", marginBottom: 10 },
-  stat: { flex: 1 },
-  statLabel: { fontSize: 11, color: "#64748b", marginBottom: 2 },
   statValue: { fontSize: 17, fontWeight: "700", color: "#1e293b" },
   row: { borderTopWidth: 1, borderTopColor: "#f1f5f9", paddingVertical: 6 },
   rowName: { fontSize: 12, color: "#334155", fontWeight: "600" },

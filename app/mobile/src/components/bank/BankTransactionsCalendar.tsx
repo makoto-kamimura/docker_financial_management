@@ -3,7 +3,7 @@
 // 日ごとに並べ、選んだ日の入出金の確認と、手入力での登録・削除ができる
 // （GET/POST/DELETE /bank-accounts/{id}/transactions）。すべての口座のときは、登録する口座を選ぶ。
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import {
   deleteBankTransaction,
   fetchBankTransactions,
@@ -19,6 +19,8 @@ import { BANK_HELP } from "../../shared/help-texts";
 import { Button, Card, Field, Input, Lead, Notice, Pills, SelectField } from "../ui";
 import { CalendarTotals, DayAmounts, MonthCalendar } from "../MonthCalendar";
 import { flowLabel } from "../../shared/amount-direction";
+import { confirmDelete } from "../confirmDelete";
+import { calendarStyles } from "../styles";
 
 type Direction = "income" | "expense";
 const BLANK_FORM = {
@@ -141,26 +143,15 @@ export function BankTransactionsCalendar({
     }
   }
 
-  function confirmDelete(t: BankTransaction) {
+  function remove(t: BankTransaction) {
     const message = t.transferGroupId
       ? `「${t.description}」を削除します。振替の相手の口座の明細も一緒に削除されます。よろしいですか？`
       : `「${t.description}」を削除します。よろしいですか？`;
-    Alert.alert("明細を削除", message, [
-      { text: "キャンセル", style: "cancel" },
-      {
-        text: "削除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteBankTransaction(t.accountId, t.id);
-            await load();
-            onBalanceChanged();
-          } catch (err) {
-            Alert.alert("削除エラー", err instanceof Error ? err.message : "削除に失敗しました");
-          }
-        },
-      },
-    ]);
+    confirmDelete("明細を削除", message, async () => {
+      await deleteBankTransaction(t.accountId, t.id);
+      await load();
+      onBalanceChanged();
+    });
   }
 
   if (accounts.length === 0) {
@@ -204,21 +195,23 @@ export function BankTransactionsCalendar({
       />
 
       {!selectedDay ? (
-        <Text style={s.hint}>カレンダーの日付をタップして入出金を確認・追加してください</Text>
+        <Text style={calendarStyles.hint}>
+          カレンダーの日付をタップして入出金を確認・追加してください
+        </Text>
       ) : (
         <>
           <Card>
-            <Text style={s.dayTitle}>
+            <Text style={calendarStyles.dayTitle}>
               {year}年{month}月{selectedDay}日
             </Text>
-            <Text style={s.count}>{selectedTxns.length} 件の明細</Text>
+            <Text style={calendarStyles.count}>{selectedTxns.length} 件の明細</Text>
             {selectedTxns.map((t) => (
-              <View key={t.id} style={s.entryRow}>
+              <View key={t.id} style={calendarStyles.entryRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.entryDesc} numberOfLines={1}>
+                  <Text style={calendarStyles.entryDesc} numberOfLines={1}>
                     {t.description}
                   </Text>
-                  <Text style={s.entryAccounts} numberOfLines={1}>
+                  <Text style={calendarStyles.entryAccounts} numberOfLines={1}>
                     {accountId === null &&
                       `${accounts.find((a) => a.id === t.accountId)?.name ?? ""} ・ `}
                     {t.transferGroupId
@@ -230,18 +223,18 @@ export function BankTransactionsCalendar({
                           : "科目なし"}
                   </Text>
                 </View>
-                <Text style={t.amount > 0 ? s.income : s.expense}>
+                <Text style={t.amount > 0 ? calendarStyles.income : calendarStyles.expense}>
                   {flowLabel("bank", t.amount)} {yenAbs(t.amount)}
                 </Text>
-                <TouchableOpacity onPress={() => confirmDelete(t)} hitSlop={8}>
-                  <Text style={s.remove}>✕</Text>
+                <TouchableOpacity onPress={() => remove(t)} hitSlop={8}>
+                  <Text style={calendarStyles.remove}>✕</Text>
                 </TouchableOpacity>
               </View>
             ))}
           </Card>
 
           <Card>
-            <Text style={s.formTitle}>入出金を追加</Text>
+            <Text style={calendarStyles.formTitle}>入出金を追加</Text>
             <Pills
               scroll={false}
               options={[
@@ -293,24 +286,3 @@ export function BankTransactionsCalendar({
     </View>
   );
 }
-
-const s = StyleSheet.create({
-  income: { color: "#059669", fontWeight: "700" },
-  expense: { color: "#e11d48", fontWeight: "700" },
-  count: { fontSize: 11, color: "#94a3b8" },
-  hint: { textAlign: "center", color: "#94a3b8", fontSize: 13, paddingVertical: 16 },
-  dayTitle: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
-  entryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
-    marginTop: 6,
-  },
-  entryDesc: { fontSize: 13, color: "#1e293b", fontWeight: "500" },
-  entryAccounts: { fontSize: 10, color: "#94a3b8", marginTop: 2 },
-  remove: { fontSize: 13, color: "#cbd5e1", paddingHorizontal: 4 },
-  formTitle: { fontSize: 13, fontWeight: "700", color: "#475569", marginBottom: 8 },
-});

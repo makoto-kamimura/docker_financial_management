@@ -2,11 +2,12 @@
 // 選んだ科目を付けて登録すると、その明細がそのまま実績になる。「自動」のままなら、サーバーが
 // 学習ルール（摘要のキーワード）で科目を決め、当たらなければ未割り当てになる。
 import { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity } from "react-native";
+import { Text, TouchableOpacity } from "react-native";
 import type { Account, ViewMode } from "../api";
 import { displayName } from "../shared/display-name";
 import { AccountPickerModal } from "./CategoryPickerModal";
 import { Field } from "./ui";
+import { pickerStyles } from "./styles";
 
 /** 出金（支出）・入金（収入）で選べる科目の区分 */
 const CATEGORIES = {
@@ -36,8 +37,8 @@ export function EntryCategoryField({
   const [picking, setPicking] = useState(false);
   return (
     <Field label="科目">
-      <TouchableOpacity style={s.picker} onPress={() => setPicking(true)}>
-        <Text style={s.pickerText} numberOfLines={1}>
+      <TouchableOpacity style={pickerStyles.picker} onPress={() => setPicking(true)}>
+        <Text style={pickerStyles.pickerText} numberOfLines={1}>
           {value ? `${value.code} ${displayName(value, viewMode)}` : AUTO_LABEL}
         </Text>
       </TouchableOpacity>
@@ -57,15 +58,3 @@ export function EntryCategoryField({
     </Field>
   );
 }
-
-const s = StyleSheet.create({
-  picker: {
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-  },
-  pickerText: { fontSize: 14, color: "#1e293b" },
-});

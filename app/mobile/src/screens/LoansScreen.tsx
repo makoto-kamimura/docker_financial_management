@@ -2,15 +2,7 @@
 // ローンごとの残高と金利のグラフ → 一覧）。残高の推移・金利予測・変動前後の比較・金利改定時の参考月額は
 // web と共有する shared/loan-schedule.ts で計算する（同じ入力なら同じ数字になる）。
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Svg, { Polyline } from "react-native-svg";
 import {
   fetchAccounts,
@@ -63,6 +55,8 @@ import {
   type PaymentChoice,
 } from "../shared/loan-schedule";
 import { BusinessUseSwitch } from "../components/BusinessUseControls";
+import { ScreenLoading } from "../components/LoadingView";
+import { pickerStyles, screenStyles } from "../components/styles";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const progressOf = (l: Loan) =>
@@ -346,17 +340,13 @@ export function LoansScreen({ viewMode }: Props) {
     : null;
 
   if (loading) {
-    return (
-      <View style={s.center}>
-        <ActivityIndicator color="#4f46e5" size="large" />
-      </View>
-    );
+    return <ScreenLoading />;
   }
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <ScrollView
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
@@ -859,8 +849,8 @@ export function LoansScreen({ viewMode }: Props) {
               />
             </Field>
             <Field label="予算連携先科目（例: 家賃・借入返済）">
-              <TouchableOpacity style={s.picker} onPress={() => setPicking("new")}>
-                <Text style={s.pickerText}>
+              <TouchableOpacity style={pickerStyles.picker} onPress={() => setPicking("new")}>
+                <Text style={pickerStyles.pickerText}>
                   {accountLabel(newLoan.linkedAccountCode, "選択してください")}
                 </Text>
               </TouchableOpacity>
@@ -1046,8 +1036,8 @@ export function LoansScreen({ viewMode }: Props) {
               />
             </Field>
             <Field label="予算連携先科目（例: 家賃）">
-              <TouchableOpacity style={s.picker} onPress={() => setPicking("edit")}>
-                <Text style={s.pickerText}>
+              <TouchableOpacity style={pickerStyles.picker} onPress={() => setPicking("edit")}>
+                <Text style={pickerStyles.pickerText}>
                   {accountLabel(editForm.linkedAccountCode, "連携なし")}
                 </Text>
               </TouchableOpacity>
@@ -1364,9 +1354,6 @@ export function LoansScreen({ viewMode }: Props) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { padding: 14, paddingBottom: 32 },
   choice: {
     borderWidth: 1,
     borderColor: "#e2e8f0",
@@ -1446,13 +1433,4 @@ const s = StyleSheet.create({
   },
   helpText: { fontSize: 11, color: "#475569", lineHeight: 17 },
   bold: { fontWeight: "700" },
-  picker: {
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-  },
-  pickerText: { fontSize: 14, color: "#1e293b" },
 });

@@ -4,7 +4,6 @@
 // 銀行口座を起点にする引き落としの登録は銀行管理側の役割で、ここではチャージ先の指定と固定決済の登録を行う。
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   RefreshControl,
   ScrollView,
@@ -34,6 +33,9 @@ import {
   LINKED_ACCOUNT_TYPES,
 } from "../shared/linked-account-type";
 import { BusinessUseSwitch } from "../components/BusinessUseControls";
+import { ScreenLoading } from "../components/LoadingView";
+import { confirmDelete } from "../components/confirmDelete";
+import { pickerStyles, screenStyles } from "../components/styles";
 
 const LEDGER_CATEGORIES = ["ASSET", "LIABILITY"] as const;
 
@@ -155,21 +157,10 @@ export function CardTransactionsScreen({ viewMode, onOpenHistory }: Props) {
   }
 
   function confirmDeleteCard(a: LinkedAccount) {
-    Alert.alert("削除", `「${a.name}」を削除してよいですか？`, [
-      { text: "キャンセル", style: "cancel" },
-      {
-        text: "削除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteLinkedAccount(a.id);
-            await load();
-          } catch (e) {
-            Alert.alert("削除エラー", e instanceof Error ? e.message : "削除に失敗しました");
-          }
-        },
-      },
-    ]);
+    confirmDelete("削除", `「${a.name}」を削除してよいですか？`, async () => {
+      await deleteLinkedAccount(a.id);
+      await load();
+    });
   }
 
   const ledgerLabel = (code: string) => {
@@ -178,18 +169,14 @@ export function CardTransactionsScreen({ viewMode, onOpenHistory }: Props) {
   };
 
   if (loading) {
-    return (
-      <View style={s.center}>
-        <ActivityIndicator color="#4f46e5" size="large" />
-      </View>
-    );
+    return <ScreenLoading />;
   }
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
@@ -283,8 +270,8 @@ export function CardTransactionsScreen({ viewMode, onOpenHistory }: Props) {
               />
             </Field>
             <Field label="紐付き勘定科目">
-              <TouchableOpacity style={s.picker} onPress={() => setPickingLedger(true)}>
-                <Text style={s.pickerText}>
+              <TouchableOpacity style={pickerStyles.picker} onPress={() => setPickingLedger(true)}>
+                <Text style={pickerStyles.pickerText}>
                   {form.accountCode ? ledgerLabel(form.accountCode) : "なし"}
                 </Text>
               </TouchableOpacity>
@@ -324,63 +311,6 @@ export function CardTransactionsScreen({ viewMode, onOpenHistory }: Props) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { padding: 14, paddingBottom: 32 },
-  cardActions: { flexDirection: "row", gap: 16, marginBottom: 10, marginTop: -4 },
-  link: { fontSize: 12, color: "#4f46e5", fontWeight: "600" },
-  danger: { fontSize: 12, color: "#dc2626", fontWeight: "600" },
   muted: { fontSize: 11, color: "#94a3b8", lineHeight: 16 },
   warn: { fontSize: 11, color: "#b45309", lineHeight: 16, marginTop: 4 },
-  picker: {
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-  },
-  pickerText: { fontSize: 14, color: "#1e293b" },
-  monthNav: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
-  },
-  navBtn: { padding: 8 },
-  navTxt: { fontSize: 14, color: "#4f46e5" },
-  monthLabel: { fontSize: 15, fontWeight: "700", color: "#1e293b" },
-  weekRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
-  weekCell: { flex: 1, textAlign: "center", fontSize: 11, color: "#64748b", paddingVertical: 6 },
-  sun: { color: "#ef4444" },
-  sat: { color: "#3b82f6" },
-  grid: { flexDirection: "row", flexWrap: "wrap" },
-  cell: {
-    width: `${100 / 7}%`,
-    minHeight: 56,
-    padding: 3,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: "#f1f5f9",
-  },
-  cellSelected: { backgroundColor: "#eef2ff" },
-  blank: { backgroundColor: "#fafafa" },
-  dayNum: { fontSize: 12, fontWeight: "600", color: "#334155" },
-  charge: { fontSize: 9, color: "#dc2626" },
-  refund: { fontSize: 9, color: "#059669" },
-  dayTitle: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
-  entryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
-  },
-  entryDesc: { fontSize: 13, color: "#1e293b" },
-  remove: { fontSize: 13, color: "#cbd5e1", paddingHorizontal: 4 },
-  formTitle: { fontSize: 13, fontWeight: "700", color: "#475569", marginBottom: 8 },
 });

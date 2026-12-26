@@ -56,6 +56,20 @@ function rangeError(r: LedgerHistoryRange): string | null {
   return null;
 }
 
+export type LedgerHistory<T> = {
+  rows: (T & BusinessFields)[];
+  total: number;
+  loading: boolean;
+  error: string | null;
+  /** 明細を変えたあとに読み直す */
+  reload: () => Promise<void>;
+  /** 絞り込みをしているか（空の一覧の文言を変える） */
+  filtered: boolean;
+  status: LedgerHistoryStatus;
+  toolbar: ReactNode;
+  pager: ReactNode;
+};
+
 export function useLedgerHistory<T extends { amount: unknown }>({
   kind,
   accountId = null,
@@ -70,19 +84,7 @@ export function useLedgerHistory<T extends { amount: unknown }>({
   accounts: Account[];
   /** false の間は読まない（履歴を開いていないとき） */
   enabled?: boolean;
-}): {
-  rows: (T & BusinessFields)[];
-  total: number;
-  loading: boolean;
-  error: string | null;
-  /** 明細を変えたあとに読み直す */
-  reload: () => Promise<void>;
-  /** 絞り込みをしているか（空の一覧の文言を変える） */
-  filtered: boolean;
-  status: LedgerHistoryStatus;
-  toolbar: ReactNode;
-  pager: ReactNode;
-} {
+}): LedgerHistory<T> {
   const sole = viewMode === "sole";
   const [offset, setOffset] = useState(0);
   const [status, setStatus] = useState<LedgerHistoryStatus>("all");

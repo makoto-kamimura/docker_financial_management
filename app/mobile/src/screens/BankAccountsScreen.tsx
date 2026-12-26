@@ -3,16 +3,7 @@
 //                      銀行口座（追加・編集・削除・差額入力）。口座残高のサマリはホームへ移した
 //   明細の一覧と手入力の登録は、実績の画面の「履歴」「カレンダー」（出どころに銀行）へ移した
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import {
   deleteBankAccount,
   fetchAccounts,
@@ -41,6 +32,9 @@ import { BANK_HELP } from "../shared/help-texts";
 import { digitsOnly, fmtDate, fmtDateTime, yen } from "../format";
 import { BANK_ACCOUNT_TYPE_LABEL } from "../shared/labels";
 import { BusinessUseSwitch } from "../components/BusinessUseControls";
+import { ScreenLoading } from "../components/LoadingView";
+import { confirmDelete } from "../components/confirmDelete";
+import { pickerStyles, screenStyles } from "../components/styles";
 
 // 紐付き勘定科目に選べるのは資産・負債のみ（web 版と同じ）
 const LINKABLE = ["ASSET", "LIABILITY"] as const;
@@ -179,22 +173,11 @@ export function BankAccountsScreen({ viewMode, onOpenHistory }: Props) {
     }
   }
 
-  function confirmDelete(a: BankAccount) {
-    Alert.alert("口座を削除", `「${a.name}」を削除してよいですか？`, [
-      { text: "キャンセル", style: "cancel" },
-      {
-        text: "削除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteBankAccount(a.id);
-            onBalanceChanged();
-          } catch (e) {
-            Alert.alert("削除エラー", e instanceof Error ? e.message : "削除に失敗しました");
-          }
-        },
-      },
-    ]);
+  function remove(a: BankAccount) {
+    confirmDelete("口座を削除", `「${a.name}」を削除してよいですか？`, async () => {
+      await deleteBankAccount(a.id);
+      onBalanceChanged();
+    });
   }
 
   const linkedLabel = (code: string) => {
@@ -203,18 +186,14 @@ export function BankAccountsScreen({ viewMode, onOpenHistory }: Props) {
   };
 
   if (loading) {
-    return (
-      <View style={s.center}>
-        <ActivityIndicator color="#4f46e5" size="large" />
-      </View>
-    );
+    return <ScreenLoading />;
   }
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
@@ -290,13 +269,13 @@ export function BankAccountsScreen({ viewMode, onOpenHistory }: Props) {
                     <View style={s.cardActions}>
                       {/* 実績の画面の履歴で、この口座の明細を開く */}
                       <TouchableOpacity onPress={() => onOpenHistory(a.id)}>
-                        <Text style={s.link}>明細を見る</Text>
+                        <Text style={screenStyles.link}>明細を見る</Text>
                       </TouchableOpacity>
                       <TouchableOpacity onPress={() => openEdit(a)}>
-                        <Text style={s.link}>編集</Text>
+                        <Text style={screenStyles.link}>編集</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => confirmDelete(a)}>
-                        <Text style={s.danger}>削除</Text>
+                      <TouchableOpacity onPress={() => remove(a)}>
+                        <Text style={screenStyles.danger}>削除</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -405,8 +384,8 @@ export function BankAccountsScreen({ viewMode, onOpenHistory }: Props) {
               </View>
             )}
             <Field label="紐付き勘定科目">
-              <TouchableOpacity style={s.picker} onPress={() => setPickingAccount(true)}>
-                <Text style={s.pickerText}>
+              <TouchableOpacity style={pickerStyles.picker} onPress={() => setPickingAccount(true)}>
+                <Text style={pickerStyles.pickerText}>
                   {form.accountCode ? linkedLabel(form.accountCode) : "なし"}
                 </Text>
               </TouchableOpacity>
@@ -446,9 +425,6 @@ export function BankAccountsScreen({ viewMode, onOpenHistory }: Props) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f8fafc" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { padding: 14, paddingBottom: 32 },
   summaryHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
   title: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
   help: { fontSize: 11, color: "#475569", lineHeight: 17, marginBottom: 8 },
@@ -465,9 +441,6 @@ const s = StyleSheet.create({
   balance: { fontSize: 18, fontWeight: "700", color: "#4f46e5", marginVertical: 2 },
   linked: { fontSize: 11, color: "#4f46e5", fontWeight: "600" },
   cardActions: { flexDirection: "row", gap: 16, marginTop: 8 },
-  link: { fontSize: 12, color: "#4f46e5", fontWeight: "600" },
-  danger: { fontSize: 12, color: "#dc2626", fontWeight: "600" },
-  periodRow: { gap: 4, marginBottom: 10 },
   adjustBox: {
     borderWidth: 1,
     borderColor: "#e2e8f0",
@@ -476,13 +449,4 @@ const s = StyleSheet.create({
     padding: 10,
     marginBottom: 10,
   },
-  picker: {
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
-  },
-  pickerText: { fontSize: 14, color: "#1e293b" },
 });

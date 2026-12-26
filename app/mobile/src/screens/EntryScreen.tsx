@@ -58,6 +58,7 @@ import { LearningRulesSection } from "../components/LearningRulesSection";
 import { BusinessTag } from "../components/BusinessUseControls";
 import { useLedgerHistory } from "../components/LedgerHistory";
 import { useFiscalYear } from "../fiscal-year";
+import { screenStyles } from "../components/styles";
 
 // 並びは web 版と同じ（取り込みのタブは web 版のみ）。設定（学習ルール）は右端
 export type EntryTab = "manual" | "calendar" | "confirm" | "history" | "settings";
@@ -251,7 +252,7 @@ export function EntryScreen({
   }
 
   return (
-    <View style={s.root}>
+    <View style={screenStyles.root}>
       <TabBar
         tabs={TABS}
         value={tab}
@@ -264,7 +265,7 @@ export function EntryScreen({
 
       <ScrollView
         style={s.scroll}
-        contentContainerStyle={s.content}
+        contentContainerStyle={screenStyles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           tab === "calendar" ? undefined : (
@@ -447,7 +448,7 @@ export function EntryScreen({
                               {accountYen(cell.total, row.account.category)}
                             </Text>
                             <TouchableOpacity onPress={() => setDetailCode(row.account.code)}>
-                              <Text style={s.link}>{cell.records.length}件の内訳</Text>
+                              <Text style={screenStyles.link}>{cell.records.length}件の内訳</Text>
                             </TouchableOpacity>
                           </View>
                         ) : (
@@ -491,7 +492,7 @@ export function EntryScreen({
                   directionLabel={flowLabel("cash", e.amount)}
                   category={
                     <TouchableOpacity onPress={() => setPicking(e)}>
-                      <Text style={s.link} numberOfLines={1}>
+                      <Text style={screenStyles.link} numberOfLines={1}>
                         {e.categoryAccount
                           ? displayName(e.categoryAccount, viewMode)
                           : "科目を選ぶ"}
@@ -508,7 +509,7 @@ export function EntryScreen({
                   }
                   actions={
                     <TouchableOpacity onPress={() => confirmDeleteCash(e)}>
-                      <Text style={s.danger}>削除</Text>
+                      <Text style={screenStyles.danger}>削除</Text>
                     </TouchableOpacity>
                   }
                 />
@@ -567,9 +568,7 @@ export function EntryScreen({
 const s = StyleSheet.create({
   sourceBox: { marginBottom: 10, gap: 6 },
   sourceNote: { fontSize: 11, color: "#64748b" },
-  root: { flex: 1, backgroundColor: "#f8fafc" },
   scroll: { flex: 1 },
-  content: { padding: 14, paddingBottom: 32 },
   groupLabel: {
     fontSize: 11,
     fontWeight: "700",
@@ -596,14 +595,7 @@ const s = StyleSheet.create({
   annual: { fontSize: 10, color: "#64748b", marginTop: 3 },
   cellRight: { alignItems: "flex-end", gap: 3 },
   amount: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
-  actions: { flexDirection: "row", gap: 12 },
-  link: { fontSize: 12, color: "#4f46e5", fontWeight: "600" },
-  danger: { fontSize: 12, color: "#dc2626", fontWeight: "600" },
   muted: { fontSize: 10, color: "#94a3b8" },
-  add: { fontSize: 12, color: "#94a3b8" },
-  cancel: { fontSize: 12, color: "#64748b" },
-  editRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  amountInput: { width: 100, textAlign: "right", paddingVertical: 6 },
   detailRow: {
     flexDirection: "row",
     alignItems: "center",

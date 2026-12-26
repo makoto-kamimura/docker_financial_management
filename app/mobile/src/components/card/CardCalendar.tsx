@@ -18,6 +18,7 @@ import { displayName } from "../../shared/display-name";
 import { digitsOnly, isoDate, yenAbs } from "../../format";
 import { DayAmounts, MonthCalendar } from "../MonthCalendar";
 import { flowLabel } from "../../shared/amount-direction";
+import { calendarStyles } from "../styles";
 
 export function CardCalendar({
   account,
@@ -153,7 +154,7 @@ export function CardCalendar({
       ) : (
         <>
           <Card>
-            <Text style={s.dayTitle}>
+            <Text style={calendarStyles.dayTitle}>
               {year}年{month}月{selectedDay}日
             </Text>
             <Text style={s.muted}>{entries.length} 件の明細</Text>
@@ -176,13 +177,13 @@ export function CardCalendar({
                   {flowLabel("card", t.amount)} {yenAbs(t.amount)}
                 </Text>
                 <TouchableOpacity onPress={() => remove(t)} hitSlop={8}>
-                  <Text style={s.remove}>✕</Text>
+                  <Text style={calendarStyles.remove}>✕</Text>
                 </TouchableOpacity>
               </View>
             ))}
           </Card>
           <Card>
-            <Text style={s.formTitle}>支払いを追加</Text>
+            <Text style={calendarStyles.formTitle}>支払いを追加</Text>
             <Pills
               scroll={false}
               options={[
@@ -235,7 +236,6 @@ const s = StyleSheet.create({
   muted: { fontSize: 11, color: "#94a3b8", lineHeight: 16 },
   charge: { fontSize: 9, color: "#dc2626" },
   refund: { fontSize: 9, color: "#059669" },
-  dayTitle: { fontSize: 14, fontWeight: "700", color: "#1e293b" },
   entryRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -245,6 +245,4 @@ const s = StyleSheet.create({
     borderTopColor: "#f1f5f9",
   },
   entryDesc: { fontSize: 13, color: "#1e293b" },
-  remove: { fontSize: 13, color: "#cbd5e1", paddingHorizontal: 4 },
-  formTitle: { fontSize: 13, fontWeight: "700", color: "#475569", marginBottom: 8 },
 });

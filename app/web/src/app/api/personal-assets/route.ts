@@ -4,12 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { PERSONAL_ASSET_CATEGORIES } from "@/lib/assets/personal-asset";
 import { badRequest } from "@/lib/server/api-error";
 import { zYearMonth } from "@/lib/common/zod-helpers";
-import { computeDebtSchedule } from "@/lib/shared/debt-schedule";
-import {
-  buildDebtLoanData,
-  ratePercentOf,
-  manualMonthlyPaymentOf,
-} from "@/lib/assets/personal-asset-debt";
+import { buildDebtLoanData, debtScheduleOf } from "@/lib/assets/personal-asset-debt";
 import { invalidateCache } from "@/lib/server/redis";
 import {
   PartInputSchema,
@@ -74,17 +69,7 @@ export const GET = withApi({
     });
     const now = new Date();
     const data = assets.map((a) => {
-      const schedule = a.loan
-        ? computeDebtSchedule(
-            Number(a.loan.amount),
-            a.loan.borrowedOn,
-            a.loan.repaymentDate,
-            new Date(),
-            ratePercentOf(Number(a.loan.interestRate)),
-            manualMonthlyPaymentOf(a.loan),
-            Number(a.loan.residualValue ?? 0),
-          )
-        : null;
+      const schedule = debtScheduleOf(a.loan);
       return serializeAsset(a, schedule, now);
     });
     return NextResponse.json({ data });
@@ -154,17 +139,7 @@ export const POST = withApi({
       });
     });
     await invalidateCache(`assets:summary:${tenantId}:*`);
-    const schedule = asset.loan
-      ? computeDebtSchedule(
-          Number(asset.loan.amount),
-          asset.loan.borrowedOn,
-          asset.loan.repaymentDate,
-          new Date(),
-          ratePercentOf(Number(asset.loan.interestRate)),
-          manualMonthlyPaymentOf(asset.loan),
-          Number(asset.loan.residualValue ?? 0),
-        )
-      : null;
+    const schedule = debtScheduleOf(asset.loan);
     return NextResponse.json({ data: serializeAsset(asset, schedule) }, { status: 201 });
   },
 });
