@@ -65,10 +65,10 @@
    ```bash
    cd app/web && npm ci && npx prisma generate && npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build
    cd app/ocr && pip install -r requirements-dev.txt && python -m pytest -q   # OCR を変えたとき
-   cd app/mobile && npm ci && npx tsc --noEmit   # モバイルを変えたとき
+   cd app/mobile && npm ci && npm run format:check && npm run typecheck   # モバイルを変えたとき（テストの仕組みはない）
    ```
 
-6. コミットする。コミットメッセージは、このリポジトリの形（Conventional Commits の接頭辞（例 `fix(web): …`）+ 日本語か英語（直近の `git log` に合わせる）。`git log` で確かめる）にそろえる。例：`fix(web): 月次の集計で前月の繰越が二重になる`
+6. コミットする。コミットメッセージは、このリポジトリの形（Conventional Commits の接頭辞 + 日本語（例 `fix(web): …`）。`git log` で確かめる）にそろえる。例：`fix(web): 月次の集計で前月の繰越が二重になる`
 
 ### やってはいけないこと
 
@@ -77,7 +77,7 @@
 - 影響の大きいファイルの変更（CI の automation-guard でも止まる）
   - `.github/`、`platform/`、`docs/automation/`、`Dockerfile`
   - スキーマ：`app/web/prisma/`（`schema.prisma`・マイグレーション）
-  - 認証・権限・決済：`app/web/src/middleware.ts`、`app/web/src/lib/server/` の `auth`・`authz`・`crypto-util`・`mfa-challenge`・`session-constants`・`sso*`、`app/web/src/app/api/auth/`・`api/billing/`・`api/tenants/`
+  - 認証・権限・決済：`app/web/src/proxy.ts`、`app/web/src/lib/server/` の `auth`・`authz`・`crypto-util`・`mfa-challenge`・`session-constants`・`sso*`、`app/web/src/app/api/auth/`・`api/billing/`・`api/tenants/`
   - 依存：`package.json`、`package-lock.json`、`requirements*.txt`
 - 差分が 500 行を超える変更
 - テストを消したり、弱めたりする変更
