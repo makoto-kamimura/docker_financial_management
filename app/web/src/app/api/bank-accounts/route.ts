@@ -12,7 +12,6 @@ const BankAccountSchema = z.object({
   bankName: z.string().min(1),
   branchName: z.string().optional(),
   accountType: z.string().default("普通"),
-  role: z.enum(["SALARY", "WITHDRAWAL", "SAVINGS", "OTHER"]).default("OTHER"),
   lastFour: z.string().max(4).optional(),
   accountCode: z.string().optional(),
   note: z.string().optional(),

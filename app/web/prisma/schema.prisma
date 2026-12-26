@@ -598,13 +598,6 @@ model AuditLog {
 }
 
 // 銀行口座の役割
-enum BankAccountRole {
-  SALARY // 給与口座
-  WITHDRAWAL // 引き落とし用口座
-  SAVINGS // 貯蓄
-  OTHER
-}
-
 // 資金移動の種別
 enum TransferKind {
   MANUAL // 手動振込
@@ -1120,18 +1113,17 @@ model JournalTemplateLine {
 
 // 銀行口座（D-1 で LinkedAccount(BANK) を統合した唯一の銀行口座マスタ）
 model BankAccount {
-  id                Int             @id @default(autoincrement())
+  id                Int       @id @default(autoincrement())
   tenantId          Int
   name              String // 表示名（例: 給与口座）
   bankName          String // 銀行名
   branchName        String? // 支店名
-  accountType       String          @default("普通") // 普通 / 当座
-  role              BankAccountRole @default(OTHER)
+  accountType       String    @default("普通") // 普通 / 当座
   lastFour          String? // 口座番号の下4桁
   // 事業利用（個人事業主モードで出すもの）。lib/ledger/scope.ts の businessOwnedWhere
-  businessUse       Boolean         @default(false)
+  businessUse       Boolean   @default(false)
   accountId         Int? // 紐付く勘定科目（ASSET）。資産サマリの二重計上除外に使用
-  account           Account?        @relation(fields: [accountId], references: [id])
+  account           Account?  @relation(fields: [accountId], references: [id])
   note              String? // メモ
   // 入出金明細を見る・CSV を落とす公式サイトの URL（空なら lib/shared/statement-links.ts の既定）
   statementUrl      String?
@@ -1140,18 +1132,16 @@ model BankAccount {
   csvMapping        Json?
   // 明細の合計と実際の残高との差額（円）。取込開始前から口座にあった残高（期首残高）や
   // 取り込めなかった明細を吸収する。残高＝SUM(bank_transactions.amount) + balanceAdjustment。
-  balanceAdjustment Decimal         @default(0) @db.Decimal(18, 2)
+  balanceAdjustment Decimal   @default(0) @db.Decimal(18, 2)
   // 差額を確かめて保存した日時（0 円のままでも）。差額 0 円の口座で「差額を入力」の案内を出すかに使う
   balanceCheckedAt  DateTime?
-  createdAt         DateTime        @default(now())
+  createdAt         DateTime  @default(now())
 
-  outgoing                      Transfer[]                     @relation("from")
-  incoming                      Transfer[]                     @relation("to")
+  outgoing     Transfer[]        @relation("from")
+  incoming     Transfer[]        @relation("to")
   // この口座から返済を引き落とす借入（資金繰りに自動で並べる）
-  loanDebits                    Loan[]                         @relation("loanDebit")
-  // 明細からの「毎月の入出金」の候補で、非表示にしたもの
-  recurringSuggestionDismissals RecurringSuggestionDismissal[]
-  transactions                  FinancialRecord[]              @relation("RecordBank")
+  loanDebits   Loan[]            @relation("loanDebit")
+  transactions FinancialRecord[] @relation("RecordBank")
 
   @@index([tenantId])
   @@index([accountId])
@@ -1562,21 +1552,6 @@ model AiConversionUsage {
 // ============================================================
 // F013 決算年度管理（既存）
 // ============================================================
-
-// 明細から見つけた「毎月の入出金」の候補（資金移動ルールの候補）のうち、利用者が非表示にしたもの。
-// signature は候補の見分け（入出金の向き＋摘要を正規化したもの）。候補の機能は削除し、このテーブルは使っていない
-model RecurringSuggestionDismissal {
-  id            Int         @id @default(autoincrement())
-  tenantId      Int
-  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
-  bankAccountId Int
-  signature     String
-  createdAt     DateTime    @default(now())
-
-  @@unique([tenantId, bankAccountId, signature])
-  @@index([tenantId])
-  @@map("recurring_suggestion_dismissals")
-}
 
 // ============================================================
 // 有料プラン（Stripe）
