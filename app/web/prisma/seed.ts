@@ -1,6 +1,7 @@
 import { prisma } from "../src/lib/server/prisma";
 import { seedDefaultAllocationRulesForTenant } from "../src/lib/budget/default-allocation-rules";
 import { seedDefaultAccountsForTenant } from "../src/lib/accounting/default-accounts";
+import { depreciationForYear } from "../src/lib/accounting/depreciation";
 import { defaultRulesFor } from "../src/lib/shared/tax-rules";
 import { emptyTaxInputs, estimateTax, type TaxLedger } from "../src/lib/shared/tax-estimate";
 import { randomBytes, scryptSync } from "node:crypto";
@@ -982,7 +983,7 @@ async function main() {
     }),
     prisma.account.upsert({
       where: { tenantId_code: { tenantId: tid, code: "5000" } },
-      update: {},
+      update: { name: "外注費", soleName: "外注費", corporateName: "外注費" },
       create: { tenantId: tid, code: "5000", name: "外注費", category: "COGS" },
     }),
     prisma.account.upsert({
@@ -2928,71 +2929,54 @@ async function main() {
   await prisma.depreciation.deleteMany({ where: { fixedAsset: { tenantId: tid } } });
   await prisma.fixedAsset.deleteMany({ where: { tenantId: tid } });
 
-  const fa1 = await prisma.fixedAsset.create({
-    data: {
-      tenantId: tid,
+  // 償却額と帳簿価額は、画面の「償却計上」と同じ計算で入れる（2025 年度まで計上済み）
+  const seedAssets = [
+    {
       name: "MacBook Pro 14インチ",
       category: "tangible",
       acquiredOn: new Date("2024-01-10"),
       acquisitionCost: 248000,
       usefulLife: 4,
-      method: "straight",
-      residualRate: 0.1,
-      bookValue: 124000,
     },
-  });
-  const fa2 = await prisma.fixedAsset.create({
-    data: {
-      tenantId: tid,
+    {
       name: "業務用デスク・チェアセット",
       category: "tangible",
       acquiredOn: new Date("2023-06-01"),
       acquisitionCost: 180000,
       usefulLife: 8,
-      method: "straight",
-      residualRate: 0.1,
-      bookValue: 135000,
     },
-  });
-  const fa3 = await prisma.fixedAsset.create({
-    data: {
-      tenantId: tid,
+    {
       name: "Adobe Creative Cloud (年間)",
       category: "intangible",
       acquiredOn: new Date("2025-04-01"),
       acquisitionCost: 72000,
       usefulLife: 3,
-      method: "straight",
-      residualRate: 0.0,
-      bookValue: 48000,
     },
-  });
-  const fa4 = await prisma.fixedAsset.create({
-    data: {
-      tenantId: tid,
+    {
       name: "法人用ノートPC（開発機）",
       category: "tangible",
       acquiredOn: new Date("2023-09-01"),
       acquisitionCost: 320000,
       usefulLife: 4,
-      method: "straight",
-      residualRate: 0.1,
-      bookValue: 120000,
     },
-  });
-  await prisma.depreciation.createMany({
-    data: [
-      { fixedAssetId: fa1.id, fiscalYear: 2024, amount: 55800 },
-      { fixedAssetId: fa1.id, fiscalYear: 2025, amount: 55800 },
-      { fixedAssetId: fa2.id, fiscalYear: 2023, amount: 20250 },
-      { fixedAssetId: fa2.id, fiscalYear: 2024, amount: 20250 },
-      { fixedAssetId: fa2.id, fiscalYear: 2025, amount: 20250 },
-      { fixedAssetId: fa3.id, fiscalYear: 2025, amount: 24000 },
-      { fixedAssetId: fa4.id, fiscalYear: 2023, amount: 72000 },
-      { fixedAssetId: fa4.id, fiscalYear: 2024, amount: 72000 },
-      { fixedAssetId: fa4.id, fiscalYear: 2025, amount: 72000 },
-    ],
-  });
+  ];
+  for (const a of seedAssets) {
+    const asset = { ...a, method: "straight" };
+    const years = [2023, 2024, 2025].flatMap((fiscalYear) => {
+      const d = depreciationForYear(asset, fiscalYear);
+      return d ? [{ fiscalYear, ...d }] : [];
+    });
+    await prisma.fixedAsset.create({
+      data: {
+        tenantId: tid,
+        ...asset,
+        bookValue: years.at(-1)!.closing,
+        depreciations: {
+          create: years.map(({ fiscalYear, amount }) => ({ fiscalYear, amount })),
+        },
+      },
+    });
+  }
   console.log("  ✓ Created fixed assets & depreciations");
 
   // ═══════════════════════════════════════════════════════════════════════════

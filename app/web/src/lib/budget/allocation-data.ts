@@ -2,6 +2,7 @@ import type { BudgetScope } from "@prisma/client";
 import type { TenantDbClient } from "@/lib/server/tenant-db";
 import type { AllocationRule } from "@/lib/budget/allocation";
 import { ALLOCATION_TARGET_CATEGORIES } from "@/lib/budget/default-allocation-rules";
+import { BUSINESS_ACCOUNT_CODES } from "@/lib/accounting/business-accounts";
 import {
   membersByRule,
   resolveAssignments,
@@ -44,7 +45,14 @@ export async function loadAllocationContext(
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     }),
     db.account.findMany({
-      where: { tenantId, category: { in: [...ALLOCATION_TARGET_CATEGORIES] } },
+      where: {
+        tenantId,
+        category: { in: [...ALLOCATION_TARGET_CATEGORIES] },
+        // 仕入高・減価償却費は、実績が無ければ家庭の配分に入れない（実績の無い家計の予算案に混ざるため）
+        ...(scope === "HOUSEHOLD"
+          ? { NOT: { code: { in: BUSINESS_ACCOUNT_CODES }, records: { none: {} } } }
+          : {}),
+      },
       select: {
         id: true,
         code: true,

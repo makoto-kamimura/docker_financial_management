@@ -78,6 +78,7 @@ beforeAll(async () => {
       { tenantId, code: "3000", name: "買掛金", category: "LIABILITY" },
       { tenantId, code: "4000", name: "売上高", category: "REVENUE" },
       { tenantId, code: "5000", name: "仕入高", category: "COGS" },
+      { tenantId, code: "7600", name: "減価償却費", category: "EXPENSE" },
     ],
   });
 });

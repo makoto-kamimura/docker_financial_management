@@ -5,6 +5,7 @@ import { ACCOUNT_CATEGORIES } from "@/lib/accounting/account-category";
 import { badRequest, conflict } from "@/lib/server/api-error";
 import { findAccountByCode } from "@/lib/accounting/period";
 import { nextAccountCode } from "@/lib/accounting/next-account-code";
+import { BUSINESS_ACCOUNT_CODES } from "@/lib/accounting/business-accounts";
 
 const AccountSchema = z.object({
   // 省略時は同じ区分の既存コードから自動採番する（設定「科目名設定」の追加ボタン）
@@ -55,8 +56,11 @@ export const POST = withApi({
         where: { tenantId },
         select: { code: true, category: true },
       });
+      // 既定の事業用の科目（1000 など）は数えない。数えると、資産の科目が H- の続き番号にならない
       resolvedCode = nextAccountCode(
-        existing.filter((a) => a.category === fields.category).map((a) => a.code),
+        existing
+          .filter((a) => a.category === fields.category && !BUSINESS_ACCOUNT_CODES.includes(a.code))
+          .map((a) => a.code),
         fields.category,
         existing.map((a) => a.code),
       );

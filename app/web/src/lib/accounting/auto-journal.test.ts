@@ -224,6 +224,35 @@ describe("buildAutoBook: 期首・実績の行・仕訳", () => {
     expect(b.skippedJournals).toEqual([{ id: 62, date: "2030-12-31", description: "棚卸確定" }]);
   });
 
+  it("売掛金の入金は、発生が帳簿に無ければ含めない", () => {
+    const b = book({
+      journals: [
+        {
+          id: 70,
+          date: "2030-12-20",
+          description: "売掛金発生（自動仕訳）",
+          linked: false,
+          lines: [
+            { account: ar, side: "debit", amount: 30000 },
+            { account: sales, side: "credit", amount: 30000 },
+          ],
+        },
+        {
+          id: 71,
+          date: "2030-12-31",
+          description: "売掛金入金",
+          linked: false,
+          lines: [
+            { account: deposit, side: "debit", amount: 30000 },
+            { account: ar, side: "credit", amount: 30000 },
+          ],
+        },
+      ],
+    });
+    expect(b.journals).toEqual([]);
+    expect(b.skippedJournals.map((j) => j.id)).toEqual([70, 71]);
+  });
+
   it("事業主貸・事業主借・普通預金が科目にあれば、その科目を使う", () => {
     const draw = { id: 90, code: "1950", name: "事業主貸", category: "ASSET" };
     const b = book({ entries: [entry({})], own: { draw, deposit } });

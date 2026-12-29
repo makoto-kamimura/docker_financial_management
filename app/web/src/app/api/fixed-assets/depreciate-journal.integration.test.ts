@@ -96,7 +96,6 @@ describe("D-5d-4: 減価償却の実績連動バグ修正 + 監査証跡仕訳",
         acquisitionCost: 1_200_000,
         usefulLife: 5,
         method: "straight",
-        residualRate: 0.1,
         bookValue: 1_200_000,
       },
     });
@@ -109,7 +108,7 @@ describe("D-5d-4: 減価償却の実績連動バグ修正 + 監査証跡仕訳",
       where: { tenantId, accountId: expenseAccountId },
     });
     expect(records).toHaveLength(1);
-    const expectedAmount = Math.floor((1_200_000 - 1_200_000 * 0.1) / 5);
+    const expectedAmount = 240_000; // 定額法 5 年: 1,200,000 × 0.200
     expect(Number(records[0].amount)).toBe(expectedAmount);
     expect(records[0].journalEntryId).toBeNull(); // choke-point 経由ではない単側直接書き込み
 
@@ -161,7 +160,6 @@ describe("D-5d-4: 減価償却の実績連動バグ修正 + 監査証跡仕訳",
           acquisitionCost: 600_000,
           usefulLife: 3,
           method: "straight",
-          residualRate: 0.1,
           bookValue: 600_000,
         },
       });

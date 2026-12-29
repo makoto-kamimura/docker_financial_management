@@ -834,7 +834,7 @@ model FixedAsset {
   acquisitionCost Decimal   @db.Decimal(18, 2) // 取得金額
   usefulLife      Int // 耐用年数（年）
   method          String    @default("straight") // straight（定額）/ declining（定率）
-  residualRate    Decimal   @default(0.1) @db.Decimal(5, 4) // 残存率（旧定率法）
+  residualRate    Decimal   @default(0.1) @db.Decimal(5, 4) // 使っていない（残存価額は 2007-04-01 以後の取得では無い）
   bookValue       Decimal   @db.Decimal(18, 2) // 帳簿価額
   disposedOn      DateTime? // 除却・売却日
   createdAt       DateTime  @default(now())

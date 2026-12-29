@@ -13,14 +13,17 @@
 //   - 振替・チャージの組: 両方が事業用なら口座どうしの振替。片方だけなら事業主貸・事業主借。
 //   - 明細でない実績の行: 仕訳から入った行はその仕訳をそのまま使う。仕訳の無い行（直接入力）は、
 //     相手を事業主借・事業主貸にする。減価償却のように、同じ科目・同じ額の仕訳が別にあるときはその仕訳を使う。
-//   - 実績に入らない仕訳のうち、損益の科目を含まないもの（売掛金・買掛金の消込など）はそのまま含める。
+//   - 実績に入らない仕訳のうち、損益の科目を含まないものはそのまま含める。
 //     損益の科目を含むもの（棚卸の確定など）は決算書と合わなくなるので含めず、件数を返す。
+//     売掛金・買掛金の消込も、発生が帳簿に無ければ含めない（入金・支払は口座の明細から入るので、
+//     含めると預金が二重になり、売掛金・買掛金がマイナスになる）。
 //   - 期首: 事業用の口座・電子マネー等の、年度の初めの残高を元入金として立てる。
 //
 // 損益の科目は、決算書（/api/closing/statements の scope=business）と同じ実績の行・同じ事業の分の額から作るので、
 // 試算表の損益は決算書の所得と一致する。
 
 import { businessPortion } from "@/lib/shared/business-use";
+import { AP_ACCOUNT_CODE, AR_ACCOUNT_CODE } from "@/lib/accounting/business-accounts";
 
 /** 帳簿の科目の区分。CAPITAL は事業主借・元入金（資本の側） */
 export type BookCategory =
@@ -119,11 +122,12 @@ export type AutoBookInput = {
 export type AutoBook = {
   journals: AutoJournal[];
   accounts: Map<string, BookAccount>;
-  /** 含めなかった仕訳（損益の科目を含むが実績に入っていないもの） */
+  /** 含めなかった仕訳（損益の科目を含むが実績に入っていないもの、発生が帳簿に無い売掛金・買掛金の消込） */
   skippedJournals: { id: number; date: string; description: string }[];
 };
 
 const PL_CATEGORIES = new Set(["REVENUE", "COGS", "EXPENSE", "PROFIT"]);
+const SETTLED_ACCOUNT_CODES = new Set<string>([AR_ACCOUNT_CODE, AP_ACCOUNT_CODE]);
 const DEBIT_NATURAL = new Set<string>(["ASSET", "EXPENSE", "COGS"]);
 
 /** 科目の区分の自然な増加側 */
@@ -316,9 +320,28 @@ export function buildAutoBook(input: AutoBookInput): AutoBook {
     });
   }
   const skippedJournals: AutoBook["skippedJournals"] = [];
+  const hasPl = (j: AutoJournalInput) => j.lines.some((l) => PL_CATEGORIES.has(l.account.category));
+  // 発生（売掛金の借方・買掛金の貸方）が帳簿に入る売掛金・買掛金の科目
+  const accruedAccounts = new Set(
+    input.journals
+      .filter((j) => usedJournals.has(j.id) || !hasPl(j))
+      .flatMap((j) => j.lines)
+      .filter(
+        (l) =>
+          SETTLED_ACCOUNT_CODES.has(l.account.code) && l.side === naturalSide(l.account.category),
+      )
+      .map((l) => l.account.id),
+  );
+  const settlesUnknown = (j: AutoJournalInput) =>
+    j.lines.some(
+      (l) =>
+        SETTLED_ACCOUNT_CODES.has(l.account.code) &&
+        l.side !== naturalSide(l.account.category) &&
+        !accruedAccounts.has(l.account.id),
+    );
   for (const j of unlinked) {
     if (usedJournals.has(j.id)) continue;
-    if (j.lines.some((l) => PL_CATEGORIES.has(l.account.category))) {
+    if (hasPl(j) || settlesUnknown(j)) {
       skippedJournals.push({ id: j.id, date: j.date, description: j.description });
       continue;
     }

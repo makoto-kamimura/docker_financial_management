@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
+import { MAX_USEFUL_LIFE, MIN_USEFUL_LIFE } from "@/lib/accounting/depreciation-rates";
 
 type Depreciation = { id: number; fiscalYear: number; amount: number | string };
 type FixedAsset = {
@@ -41,7 +42,6 @@ function NewAssetModal({ onClose }: { onClose: () => void }) {
     acquisitionCost: 0,
     usefulLife: 5,
     method: "straight",
-    residualRate: 0.1,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +93,9 @@ function NewAssetModal({ onClose }: { onClose: () => void }) {
               </select>
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-slate-600">取得日 *</span>
+              <span className="text-xs font-medium text-slate-600">
+                取得日（事業で使い始めた日） *
+              </span>
               <input
                 type="date"
                 className="input-field mt-1 w-full"
@@ -118,7 +120,8 @@ function NewAssetModal({ onClose }: { onClose: () => void }) {
                 className="input-field mt-1 w-full"
                 value={form.usefulLife}
                 onChange={(e) => f("usefulLife", Number(e.target.value))}
-                min={1}
+                min={MIN_USEFUL_LIFE}
+                max={MAX_USEFUL_LIFE}
               />
             </label>
             <label className="block">
@@ -132,19 +135,10 @@ function NewAssetModal({ onClose }: { onClose: () => void }) {
                 <option value="declining">定率法</option>
               </select>
             </label>
-            <label className="block">
-              <span className="text-xs font-medium text-slate-600">残存率</span>
-              <input
-                type="number"
-                className="input-field mt-1 w-full"
-                value={form.residualRate}
-                onChange={(e) => f("residualRate", Number(e.target.value))}
-                min={0}
-                max={1}
-                step={0.01}
-              />
-            </label>
           </div>
+          <p className="text-xs text-slate-500">
+            取得した年は、使い始めた月からの月割りで償却します。個人事業主の定率法は、税務署への届出が要ります（届出が無ければ定額法）。
+          </p>
         </div>
         {error && <p className="text-red-600 text-sm mt-2">{error}</p>}
         <div className="mt-4 flex justify-end gap-3">
@@ -179,10 +173,14 @@ export default function FixedAssetsPage() {
   });
 
   const deprMut = useMutation({
-    mutationFn: (id: number) =>
-      fetch(`/api/fixed-assets/${id}/depreciate?year=${deprYear}`, { method: "POST" }).then((r) =>
-        r.json(),
-      ),
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/fixed-assets/${id}/depreciate?year=${deprYear}`, {
+        method: "POST",
+      });
+      if (res.ok) return;
+      const j = await res.json().catch(() => ({}));
+      throw new Error((j as { error?: string }).error ?? "償却の計上に失敗しました");
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["fixed-assets"] }),
   });
 
@@ -208,6 +206,11 @@ export default function FixedAssetsPage() {
         <YearBadge />
         <span className="text-xs text-slate-400">を選択して各資産の「償却計上」を押す</span>
       </div>
+      {deprMut.error && (
+        <p role="alert" className="text-red-600 text-sm mb-4">
+          {deprMut.error.message}
+        </p>
+      )}
 
       {isLoading ? (
         <p className="text-slate-400 text-sm">読み込み中…</p>
