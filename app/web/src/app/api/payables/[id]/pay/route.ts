@@ -4,6 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { zDate } from "@/lib/common/zod-helpers";
 import { AP_ACCOUNT_CODE, createSettlementJournal } from "@/lib/accounting/settlement";
+import { SYSTEM_JOURNAL } from "@/lib/accounting/system-journals";
 import { invalidateClosingCaches } from "@/lib/server/closing-cache";
 
 const PaySchema = z.object({
@@ -28,7 +29,7 @@ export const POST = withApi({
       amount: body.paidAmount,
       paymentAccountCode: body.paymentAccountCode,
       counterAccountCode: AP_ACCOUNT_CODE,
-      description: `${payable.supplierName} 買掛金支払`,
+      description: SYSTEM_JOURNAL.settlement.payable(payable.supplierName),
       direction: "payment",
       missingAccountsMessage: "勘定科目が見つかりません（3000/支払科目）",
     });

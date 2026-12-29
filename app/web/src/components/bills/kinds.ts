@@ -1,5 +1,7 @@
 // 買掛金（仕入先への未払い）と売掛金（得意先からの未入金）は、同じ画面で言葉だけを変えて扱う。
 
+import { LEDGER_HELP } from "@/lib/shared/help-texts";
+
 export type BillKind = "payable" | "receivable";
 
 export type Bill = {
@@ -35,6 +37,8 @@ export const BILL_KINDS = {
     pay: "支払",
     accountLabel: "支払口座",
     journal: (account: string) => `借方 買掛金 / 貸方 ${account}`,
+    /** 個人事業主モードで出す案内 */
+    soleHelp: LEDGER_HELP.payable,
   },
   receivable: {
     path: "receivables",
@@ -53,5 +57,6 @@ export const BILL_KINDS = {
     pay: "入金",
     accountLabel: "入金先口座",
     journal: (account: string) => `借方 ${account} / 貸方 売掛金`,
+    soleHelp: LEDGER_HELP.receivable,
   },
 } as const;

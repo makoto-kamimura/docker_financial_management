@@ -5,8 +5,10 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
+import { InfoNote } from "@/components/Explain";
 import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
+import { useViewMode } from "@/lib/client/use-view-mode";
 import { BillPayModal } from "./BillPayModal";
 import { BILL_KINDS, type Bill, type BillKind } from "./kinds";
 import { NewBillModal } from "./NewBillModal";
@@ -26,6 +28,7 @@ function isOverdue(p: Bill) {
 
 export function BillsPage({ kind }: { kind: BillKind }) {
   const k = BILL_KINDS[kind];
+  const viewMode = useViewMode();
   // 対象年度は左のメニューで選ぶ（全画面で共通）
   const year = useFiscalYear();
   const [status, setStatus] = useState("all");
@@ -63,6 +66,8 @@ export function BillsPage({ kind }: { kind: BillKind }) {
           + {k.name} 登録
         </button>
       </div>
+
+      {viewMode === "sole" && <InfoNote>{k.soleHelp}</InfoNote>}
 
       {/* サマリカード */}
       <div className="grid grid-cols-3 gap-4 mb-6">

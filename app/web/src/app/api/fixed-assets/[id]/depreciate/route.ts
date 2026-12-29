@@ -5,12 +5,11 @@ import { assertActualsDateEditable } from "@/lib/budget/budget-lock";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { resolvePeriod } from "@/lib/accounting/period";
 import { invalidateClosingCaches } from "@/lib/server/closing-cache";
+import { ACCUMULATED_DEPRECIATION_ACCOUNT_CODE } from "@/lib/accounting/business-accounts";
 import { depreciationForYear, depreciationUnsupportedReason } from "@/lib/accounting/depreciation";
 
 // 償却費科目。モード別の科目コード（個人事業主 7600 / 法人 C7300）に対応する。
 const DEPRECIATION_EXPENSE_ACCOUNT_CODES = ["7600", "C7300"];
-// 減価償却累計額（対照科目）。無いテナントでは、監査証跡の仕訳を作らず実績だけを書く。
-const ACCUMULATED_DEPRECIATION_ACCOUNT_CODE = "2400";
 
 // POST /api/fixed-assets/[id]/depreciate?year= … 年次償却の計上（editor 以上）
 //   額の計算は lib/accounting/depreciation.ts（年度は暦年。取得した年は月割り）
@@ -77,6 +76,7 @@ export const POST = withApi({
       // D-5d-4: 監査証跡として複式仕訳（Dr 減価償却費/Cr 減価償却累計額）も記録する
       // （対照科目が整備されている場合のみ）。choke-point 同期は呼ばない — 既に上で直接
       // FinancialRecord を書いているため、同期すると同じ科目に二重計上してしまう。
+      // 減価償却累計額の科目が無いテナントでは、仕訳を作らず実績だけを書く。
       const accumulatedAccount = await tx.account.findFirst({
         where: { tenantId, code: ACCUMULATED_DEPRECIATION_ACCOUNT_CODE },
       });

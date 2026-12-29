@@ -3,8 +3,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
+import { InfoNote } from "@/components/Explain";
 import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
+import { useViewMode } from "@/lib/client/use-view-mode";
+import { LEDGER_HELP } from "@/lib/shared/help-texts";
 import { MAX_USEFUL_LIFE, MIN_USEFUL_LIFE } from "@/lib/accounting/depreciation-rates";
 
 type Depreciation = { id: number; fiscalYear: number; amount: number | string };
@@ -159,6 +162,7 @@ function NewAssetModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function FixedAssetsPage() {
+  const viewMode = useViewMode();
   const [showModal, setShowModal] = useState(false);
   // 償却を計上する年度は、左のメニューの対象年度
   const deprYear = useFiscalYear();
@@ -200,6 +204,8 @@ export default function FixedAssetsPage() {
           + 固定資産 登録
         </button>
       </div>
+
+      {viewMode === "sole" && <InfoNote>{LEDGER_HELP.fixedAsset}</InfoNote>}
 
       <div className="flex items-center gap-3 mb-4">
         <span className="text-sm text-slate-600">償却計上年度:</span>

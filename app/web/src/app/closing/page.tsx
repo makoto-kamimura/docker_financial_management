@@ -9,6 +9,7 @@ import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
+import { BusinessBalanceSheet, ClosingNotices } from "./BusinessBalanceSheet";
 import type { AccountRow, Ratios, Statements } from "./statements";
 
 const yen = (v: number) => v.toLocaleString("ja-JP", { style: "currency", currency: "JPY" });
@@ -37,7 +38,7 @@ function PnlTab({ pnl, sysMode }: { pnl: Statements["pnl"]; sysMode: ViewMode })
         <table className="w-full text-sm">
           <tbody className="divide-y divide-slate-50">
             {pnl.revenue.map((a) => (
-              <tr key={a.accountId} className="hover:bg-slate-50/60">
+              <tr key={a.key} className="hover:bg-slate-50/60">
                 <td className="py-1.5 text-slate-500 text-xs w-20">{a.code}</td>
                 <td className="py-1.5 text-slate-700">{displayName(a, sysMode)}</td>
                 <td className="py-1.5 text-right font-medium text-emerald-700">{yen(a.total)}</td>
@@ -64,7 +65,7 @@ function PnlTab({ pnl, sysMode }: { pnl: Statements["pnl"]; sysMode: ViewMode })
           <table className="w-full text-sm">
             <tbody className="divide-y divide-slate-50">
               {pnl.cogs.map((a) => (
-                <tr key={a.accountId} className="hover:bg-slate-50/60">
+                <tr key={a.key} className="hover:bg-slate-50/60">
                   <td className="py-1.5 text-slate-500 text-xs w-20">{a.code}</td>
                   <td className="py-1.5 text-slate-700">{displayName(a, sysMode)}</td>
                   <td className="py-1.5 text-right font-medium text-red-600">{yen(a.total)}</td>
@@ -111,7 +112,7 @@ function PnlTab({ pnl, sysMode }: { pnl: Statements["pnl"]; sysMode: ViewMode })
           </thead>
           <tbody className="divide-y divide-slate-50">
             {pnl.expenses.map((a) => (
-              <tr key={a.accountId} className="hover:bg-slate-50/60">
+              <tr key={a.key} className="hover:bg-slate-50/60">
                 <td className="py-1.5 text-slate-500 text-xs">{a.code}</td>
                 <td className="py-1.5 text-slate-700">{displayName(a, sysMode)}</td>
                 <td className="py-1.5 text-right text-slate-700">{yen(a.total)}</td>
@@ -177,7 +178,7 @@ function BsTab({ bs, sysMode }: { bs: Statements["bs"]; sysMode: ViewMode }) {
         <table className="w-full text-sm">
           <tbody className="divide-y divide-slate-50">
             {bs.assets.map((a) => (
-              <tr key={a.accountId} className="hover:bg-slate-50/60">
+              <tr key={a.key} className="hover:bg-slate-50/60">
                 <td className="py-1.5 text-slate-500 text-xs w-16">{a.code}</td>
                 <td className="py-1.5 text-slate-700 text-xs">{displayName(a, sysMode)}</td>
                 <td className="py-1.5 text-right font-medium text-emerald-700">{yen(a.total)}</td>
@@ -199,7 +200,7 @@ function BsTab({ bs, sysMode }: { bs: Statements["bs"]; sysMode: ViewMode }) {
         <table className="w-full text-sm">
           <tbody className="divide-y divide-slate-50">
             {bs.liabilities.map((a) => (
-              <tr key={a.accountId} className="hover:bg-slate-50/60">
+              <tr key={a.key} className="hover:bg-slate-50/60">
                 <td className="py-1.5 text-slate-500 text-xs w-16">{a.code}</td>
                 <td className="py-1.5 text-slate-700 text-xs">{displayName(a, sysMode)}</td>
                 <td className="py-1.5 text-right font-medium text-red-600">{yen(a.total)}</td>
@@ -243,7 +244,7 @@ function TrialBalanceTab({ rows, sysMode }: { rows: AccountRow[]; sysMode: ViewM
         </thead>
         <tbody className="divide-y divide-slate-50">
           {rows.map((a) => (
-            <tr key={a.accountId} className="hover:bg-slate-50/60">
+            <tr key={a.key} className="hover:bg-slate-50/60">
               <td className="py-1.5 font-mono text-xs text-slate-500">{a.code}</td>
               <td className="py-1.5 text-slate-700">{displayName(a, sysMode)}</td>
               <td className="py-1.5 text-xs text-slate-400">
@@ -430,11 +431,13 @@ function MonthlyTab({
                   {fiscalYear}年{m}月
                 </td>
                 <td className="py-1.5 text-right text-emerald-700">
-                  {d.revenue > 0 ? yen(d.revenue) : "—"}
+                  {d.revenue !== 0 ? yen(d.revenue) : "—"}
                 </td>
-                <td className="py-1.5 text-right text-red-600">{d.cogs > 0 ? yen(d.cogs) : "—"}</td>
                 <td className="py-1.5 text-right text-red-600">
-                  {d.expense > 0 ? yen(d.expense) : "—"}
+                  {d.cogs !== 0 ? yen(d.cogs) : "—"}
+                </td>
+                <td className="py-1.5 text-right text-red-600">
+                  {d.expense !== 0 ? yen(d.expense) : "—"}
                 </td>
                 <td
                   className={`py-1.5 text-right font-medium ${profit >= 0 ? "text-slate-800" : "text-red-600"}`}
@@ -666,9 +669,16 @@ export default function ClosingPage() {
             ))}
           </div>
 
+          <ClosingNotices notices={data.bs.notices} />
+
           <div className="card">
             {tab === "pnl" && <PnlTab pnl={data.pnl} sysMode={sysMode} />}
-            {tab === "bs" && <BsTab bs={data.bs} sysMode={sysMode} />}
+            {tab === "bs" &&
+              (data.bs.sheet ? (
+                <BusinessBalanceSheet sheet={data.bs.sheet} />
+              ) : (
+                <BsTab bs={data.bs} sysMode={sysMode} />
+              ))}
             {tab === "trial" && <TrialBalanceTab rows={data.trialBalance} sysMode={sysMode} />}
             {tab === "monthly" && (
               <MonthlyTab monthly={data.monthly} fiscalYear={data.fiscalYear} />

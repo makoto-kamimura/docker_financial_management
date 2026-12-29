@@ -4,12 +4,22 @@ import { withApi } from "@/lib/server/api-handler";
 import { withCache } from "@/lib/server/redis";
 import { actualRows } from "@/lib/ledger/actuals";
 import { actualWhere, scopedAmount, ScopeQuery } from "@/lib/ledger/scope";
+import { loadBusinessBooks } from "@/lib/accounting/auto-journal-data";
+import { buildTrialBalance, type BookAccount } from "@/lib/accounting/auto-journal";
+import {
+  bookAccountName,
+  buildBalanceSheet,
+  type BalanceSheetRow,
+} from "@/lib/accounting/balance-sheet";
 
 // GET /api/closing/statements?year=&departmentId=&scope= … P/L・B/S・財務指標（Redis キャッシュ）
 //   scope=business（個人事業主モード）は、事業利用の明細と明細でない行（仕訳・減価償却など）を数える。
 //   費用は、明細の全額を total、按分した事業の分を deductible（経費にできる額）、その比を businessRate とする
 //   （按分は明細ごと。lib/ledger/scope.ts）。収入・原価は事業の分を total にする。
-//   household（家庭・法人モード）は按分しない（deductible = total）。
+//   損益には、実績に入っていない売掛金・買掛金の発生と棚卸高を足し、貸借対照表と試算表は、実績から作る帳簿
+//   （lib/accounting/auto-journal.ts）の残高から作る。帳簿は前の年までの明細や台帳にも左右されるので、キャッシュしない。
+//   household（家庭・法人モード）は按分せず（deductible = total）、貸借対照表は実績に入れた資産・負債の科目の残高で作る。
+//   部門を指定したときは、範囲によらず実績だけで作る（台帳は部門を持たない）。
 export const GET = withApi({
   role: "viewer",
   querySchema: ScopeQuery.extend({
@@ -25,7 +35,11 @@ export const GET = withApi({
       ? `closing:statements:${tenantId}:${fiscalYear}:${scope}:dept:${departmentId}`
       : `closing:statements:${tenantId}:${fiscalYear}:${scope}`;
 
-    const payload = await withCache(cacheKey, 3600, async () => {
+    const compute = async () => {
+      const books =
+        scope === "business" && !departmentId
+          ? await loadBusinessBooks(db, tenantId, fiscalYear)
+          : null;
       const records = actualRows(
         await db.financialRecord.findMany({
           where: {
@@ -39,7 +53,8 @@ export const GET = withApi({
       );
 
       type AccountSummary = {
-        accountId: number;
+        key: string;
+        accountId: number | null;
         code: string;
         name: string;
         soleName: string | null;
@@ -54,13 +69,14 @@ export const GET = withApi({
       // D-5c/再設計詳細設計書.md §12.4: B/S 科目（ASSET/LIABILITY）は assets/summary と同じ
       // 「年内最も新しい月」のスナップショットを残高として採用する（全行の単純合計は二重計上になる）。
       // P/L 科目（REVENUE/COGS/EXPENSE 等）は従来どおり年内全行を単純合計する。
-      const summaryMap = new Map<number, AccountSummary>();
+      const summaryMap = new Map<string, AccountSummary>();
       const latestBsMonthByAccount = new Map<number, number>();
       for (const r of records) {
-        const key = r.accountId;
+        const key = `acct:${r.accountId}`;
         if (!summaryMap.has(key)) {
           summaryMap.set(key, {
-            accountId: key,
+            key,
+            accountId: r.accountId,
             code: r.account.code,
             name: r.account.name,
             soleName: r.account.soleName,
@@ -74,9 +90,9 @@ export const GET = withApi({
         const entry = summaryMap.get(key)!;
         const isBalanceSheet = r.account.category === "ASSET" || r.account.category === "LIABILITY";
         if (isBalanceSheet) {
-          const latestMonth = latestBsMonthByAccount.get(key);
+          const latestMonth = latestBsMonthByAccount.get(r.accountId);
           if (latestMonth === undefined || r.period.month > latestMonth) {
-            latestBsMonthByAccount.set(key, r.period.month);
+            latestBsMonthByAccount.set(r.accountId, r.period.month);
             entry.total = Number(r.amount);
             entry.deductible = entry.total;
           }
@@ -85,6 +101,35 @@ export const GET = withApi({
           // 費用は明細の全額と事業の分を分けて出す。収入・原価は事業の分を合計にする
           entry.total += r.account.category === "EXPENSE" ? Number(r.amount) : portion;
           entry.deductible += portion;
+        }
+      }
+
+      /** 帳簿の科目を、決算書の行の形にする */
+      const bookRow = (
+        a: Pick<BookAccount, "key" | "code" | "category">,
+        name: string,
+        total: number,
+      ): AccountSummary => ({
+        key: a.key,
+        accountId: null,
+        code: a.code,
+        name,
+        soleName: null,
+        corporateName: null,
+        category: a.category,
+        parentId: null,
+        total,
+        deductible: total,
+      });
+
+      // 実績に入っていない損益（売掛金・買掛金の発生と、期首・期末の棚卸高）
+      for (const adj of books?.adjustments ?? []) {
+        const entry = summaryMap.get(adj.account.key);
+        if (entry) {
+          entry.total += adj.amount;
+          entry.deductible += adj.amount;
+        } else {
+          summaryMap.set(adj.account.key, bookRow(adj.account, adj.account.name, adj.amount));
         }
       }
 
@@ -101,6 +146,11 @@ export const GET = withApi({
         if (cat === "REVENUE") monthly[m].revenue += amount;
         if (cat === "COGS") monthly[m].cogs += amount;
         if (cat === "EXPENSE") monthly[m].expense += amount;
+      }
+      for (const { account, month, amount } of books?.adjustments ?? []) {
+        if (account.category === "REVENUE") monthly[month].revenue += amount;
+        if (account.category === "COGS") monthly[month].cogs += amount;
+        if (account.category === "EXPENSE") monthly[month].expense += amount;
       }
 
       const revenue = all
@@ -127,16 +177,27 @@ export const GET = withApi({
       const expenseDeductible = expensesWithApportionment.reduce((s, a) => s + a.deductible, 0);
       const netIncome = grossProfit - expenseDeductible;
 
-      const assets = all
-        .filter((a) => a.category === "ASSET")
-        .sort((a, b) => a.code.localeCompare(b.code));
-      const liabilities = all
-        .filter((a) => a.category === "LIABILITY")
-        .sort((a, b) => a.code.localeCompare(b.code));
+      const sheet = books && buildBalanceSheet(books.book);
+      const sheetRow = (r: BalanceSheetRow) => ({
+        ...bookRow(r, r.name, r.closing),
+        opening: r.opening,
+      });
+      const assets = sheet
+        ? sheet.assets.map(sheetRow)
+        : all.filter((a) => a.category === "ASSET").sort((a, b) => a.code.localeCompare(b.code));
+      const liabilities = sheet
+        ? sheet.liabilities.map(sheetRow)
+        : all
+            .filter((a) => a.category === "LIABILITY")
+            .sort((a, b) => a.code.localeCompare(b.code));
       const assetTotal = assets.reduce((s, a) => s + a.total, 0);
       const liabilityTotal = liabilities.reduce((s, a) => s + a.total, 0);
 
-      const trialBalance = all.sort((a, b) => a.code.localeCompare(b.code));
+      const trialBalance = books
+        ? buildTrialBalance(books.book).rows.map((r) =>
+            bookRow(r.account, bookAccountName(r.account), r.balance),
+          )
+        : all.sort((a, b) => a.code.localeCompare(b.code));
 
       // D-2: 締め状態は FiscalYear（旧 FiscalYearClose を統合）で管理する
       const closeStatus = await db.fiscalYear.findUnique({
@@ -179,14 +240,30 @@ export const GET = withApi({
           expenseDeductible,
           netIncome,
         },
-        bs: { assets, assetTotal, liabilities, liabilityTotal, equity },
+        bs: {
+          assets,
+          assetTotal,
+          liabilities,
+          liabilityTotal,
+          equity,
+          // 青色申告決算書の形（期首と期末。事業主貸・事業主借・元入金・所得を含む）。business だけ
+          sheet: sheet && {
+            left: sheet.left.map(sheetRow),
+            right: sheet.right.map(sheetRow),
+            leftTotal: sheet.leftTotal,
+            rightTotal: sheet.rightTotal,
+          },
+          notices: books?.notices ?? [],
+        },
         ratios,
         trialBalance,
         monthly,
         businessProfile,
         closeStatus,
       };
-    });
+    };
+    const payload =
+      scope === "business" ? await compute() : await withCache(cacheKey, 3600, compute);
 
     return NextResponse.json(payload);
   },

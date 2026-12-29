@@ -1,7 +1,9 @@
 // 決算書（GET /api/closing/statements）の形。決算の画面と、印刷の画面 2 つで使う。
 
 export type AccountRow = {
-  accountId: number;
+  /** 行の識別子。帳簿の中だけの科目（期首商品棚卸高など）は accountId を持たない */
+  key: string;
+  accountId: number | null;
   code: string;
   name: string;
   soleName?: string | null;
@@ -10,6 +12,17 @@ export type AccountRow = {
   total: number;
   businessRate?: number;
   deductible?: number;
+};
+
+/** 貸借対照表の行。opening は期首の残高（期首の欄が無い科目は null） */
+export type SheetRow = AccountRow & { opening: number | null };
+
+/** 青色申告決算書の形の貸借対照表。左が資産の部、右が負債・資本の部（個人事業主モードだけ） */
+export type BalanceSheetView = {
+  left: SheetRow[];
+  right: SheetRow[];
+  leftTotal: { opening: number; closing: number };
+  rightTotal: { opening: number; closing: number };
 };
 
 export type Ratios = {
@@ -40,6 +53,9 @@ export type Statements = {
     liabilities: AccountRow[];
     liabilityTotal: number;
     equity: number;
+    sheet: BalanceSheetView | null;
+    /** 決算を確定する前に確かめること */
+    notices: string[];
   };
   ratios: Ratios;
   trialBalance: AccountRow[];

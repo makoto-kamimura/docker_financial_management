@@ -14,16 +14,22 @@
 //   - 明細でない実績の行: 仕訳から入った行はその仕訳をそのまま使う。仕訳の無い行（直接入力）は、
 //     相手を事業主借・事業主貸にする。減価償却のように、同じ科目・同じ額の仕訳が別にあるときはその仕訳を使う。
 //   - 実績に入らない仕訳のうち、損益の科目を含まないものはそのまま含める。
-//     損益の科目を含むもの（棚卸の確定など）は決算書と合わなくなるので含めず、件数を返す。
+//     損益の科目を含むものは決算書と合わなくなるので含めず、件数を返す。
 //     売掛金・買掛金の消込も、発生が帳簿に無ければ含めない（入金・支払は口座の明細から入るので、
 //     含めると預金が二重になり、売掛金・買掛金がマイナスになる）。
-//   - 期首: 事業用の口座・電子マネー等の、年度の初めの残高を元入金として立てる。
+//   - 台帳から入れる仕訳（postings）: 売掛金・買掛金・棚卸・固定資産・借入金（book-postings.ts）。
+//   - 期首: 事業用の口座・電子マネー等の残高と、前年から繰り越す資産・負債の残高を立て、差を元入金にする。
 //
-// 損益の科目は、決算書（/api/closing/statements の scope=business）と同じ実績の行・同じ事業の分の額から作るので、
-// 試算表の損益は決算書の所得と一致する。
+// 損益の科目は、決算書（/api/closing/statements の scope=business）と同じ実績の行・同じ事業の分の額・同じ台帳から
+// 作るので、試算表の損益は決算書の所得と一致する。
 
 import { businessPortion } from "@/lib/shared/business-use";
-import { AP_ACCOUNT_CODE, AR_ACCOUNT_CODE } from "@/lib/accounting/business-accounts";
+import {
+  ACCUMULATED_DEPRECIATION_ACCOUNT_CODE,
+  AP_ACCOUNT_CODE,
+  AR_ACCOUNT_CODE,
+} from "@/lib/accounting/business-accounts";
+import type { CarriedBalance, Posting } from "@/lib/accounting/book-postings";
 
 /** 帳簿の科目の区分。CAPITAL は事業主借・元入金（資本の側） */
 export type BookCategory =
@@ -37,7 +43,10 @@ export type BookCategory =
   | "OTHER";
 
 export type BookAccount = {
-  /** 帳簿の中での科目の識別子（acct:<科目 id> / bank:<口座 id> / card:<カード id> / owner:<種類>） */
+  /**
+   * 帳簿の中での科目の識別子（acct:<科目 id> / bank:<口座 id> / card:<カード id> / owner:<種類> /
+   * asset:<固定資産 id> / loan:<借入金 id> / stock:<期首か期末>）
+   */
   key: string;
   code: string;
   name: string;
@@ -54,14 +63,14 @@ export type AutoJournal = {
   /** YYYY-MM-DD */
   date: string;
   description: string;
-  /** 作った元: 明細・振替やチャージの組・明細でない実績の行・既存の仕訳・期首 */
-  source: "entry" | "pair" | "record" | "journal" | "opening";
+  /** 作った元: 明細・振替やチャージの組・明細でない実績の行・既存の仕訳・台帳・期首 */
+  source: "entry" | "pair" | "record" | "journal" | "opening" | Posting["source"];
   /** 元の行の id（明細・実績の行・仕訳。期首は null） */
   refId: number | null;
   lines: BookLine[];
 };
 
-type AccountRef = { id: number; code: string; name: string; category: string };
+export type AccountRef = { id: number; code: string; name: string; category: string };
 
 export type MoneySource =
   | { type: "cash" }
@@ -116,15 +125,24 @@ export type AutoBookInput = {
   records: AutoRecordInput[];
   journals: AutoJournalInput[];
   openings: AutoOpeningInput[];
+  /** 台帳から入れる仕訳と、その前年からの残高 */
+  postings?: Posting[];
+  carried?: CarriedBalance[];
+  /** 前年までの仕訳と明細から繰り越す、資産・負債の科目の残高 */
+  carriedAccounts?: CarriedBalance[];
   own: OwnAccounts;
 };
 
 export type AutoBook = {
   journals: AutoJournal[];
   accounts: Map<string, BookAccount>;
+  /** 事業主貸・事業主借・元入金の科目の識別子（貸借対照表で資本の側に分けるため） */
+  owner: Record<OwnerKind, string>;
   /** 含めなかった仕訳（損益の科目を含むが実績に入っていないもの、発生が帳簿に無い売掛金・買掛金の消込） */
   skippedJournals: { id: number; date: string; description: string }[];
 };
+
+type OwnerKind = "draw" | "contribution" | "capital";
 
 const PL_CATEGORIES = new Set(["REVENUE", "COGS", "EXPENSE", "PROFIT"]);
 const SETTLED_ACCOUNT_CODES = new Set<string>([AR_ACCOUNT_CODE, AP_ACCOUNT_CODE]);
@@ -137,6 +155,100 @@ export function naturalSide(category: string): "debit" | "credit" {
 
 const opposite = (side: "debit" | "credit") => (side === "debit" ? "credit" : "debit");
 
+export const bookAccountOf = (a: AccountRef): BookAccount => ({
+  key: `acct:${a.id}`,
+  code: a.code,
+  name: a.name,
+  category: toBookCategory(a.category),
+  sub: null,
+});
+
+/** 科目の自然な増加側を正にした額 */
+const naturalAmount = (l: { account: AccountRef; side: "debit" | "credit"; amount: number }) =>
+  l.side === naturalSide(l.account.category) ? l.amount : -l.amount;
+
+const hasPl = (j: AutoJournalInput) => j.lines.some((l) => PL_CATEGORIES.has(l.account.category));
+
+/** 仕訳の一覧の中で、発生（売掛金の借方・買掛金の貸方）が立っている売掛金・買掛金の科目 */
+const accruedAccounts = (journals: AutoJournalInput[]) =>
+  new Set(
+    journals
+      .flatMap((j) => j.lines)
+      .filter((l) => SETTLED_ACCOUNT_CODES.has(l.account.code) && naturalAmount(l) > 0)
+      .map((l) => l.account.id),
+  );
+
+/** 発生が帳簿に無い売掛金・買掛金を減らす仕訳か */
+const settlesUnknown = (j: AutoJournalInput, accrued: Set<number>) =>
+  j.lines.some(
+    (l) =>
+      SETTLED_ACCOUNT_CODES.has(l.account.code) &&
+      naturalAmount(l) < 0 &&
+      !accrued.has(l.account.id),
+  );
+
+/**
+ * 仕訳の無い損益の実績の行に、同じ科目・同じ額の行を持つ仕訳（減価償却など）を 1 つずつ当てる
+ * （実績の行の id → 仕訳）。unlinked は実績の行と結び付いていない仕訳。
+ */
+function matchJournals(
+  records: Pick<AutoRecordInput, "id" | "account" | "amount" | "journalEntryId">[],
+  unlinked: AutoJournalInput[],
+): Map<number, AutoJournalInput> {
+  const matched = new Map<number, AutoJournalInput>();
+  const used = new Set<number>();
+  for (const r of records) {
+    if (r.journalEntryId !== null || !PL_CATEGORIES.has(r.account.category)) continue;
+    const match = unlinked.find(
+      (j) =>
+        !used.has(j.id) &&
+        j.lines.some((l) => l.account.id === r.account.id && naturalAmount(l) === r.amount),
+    );
+    if (!match) continue;
+    used.add(match.id);
+    matched.set(r.id, match);
+  }
+  return matched;
+}
+
+/**
+ * 前年までの仕訳から、資産・負債の科目の残高を繰り越す。年ごとに、その年の帳簿と同じ決まりで仕訳を選ぶ
+ * （records は前年までの、仕訳の無い損益の実績の行）。減価償却の仕訳の累計額は、固定資産の台帳から繰り越すので除く。
+ */
+export function carryJournals(
+  journals: AutoJournalInput[],
+  records: AutoRecordInput[],
+): CarriedBalance[] {
+  const carried = new Map<number, CarriedBalance>();
+  const years = [...new Set(journals.map((j) => j.date.slice(0, 4)))].sort();
+  for (const year of years) {
+    const ofYear = journals.filter((j) => j.date.startsWith(year));
+    const matched = new Set(
+      matchJournals(
+        records.filter((r) => r.date.startsWith(year)),
+        ofYear.filter((j) => !j.linked),
+      ).values(),
+    );
+    const booked = ofYear.filter((j) => j.linked || matched.has(j) || !hasPl(j));
+    const accrued = accruedAccounts(booked);
+    for (const [id, c] of carried) if (c.balance > 0) accrued.add(id);
+    for (const j of booked) {
+      if (!j.linked && !matched.has(j) && settlesUnknown(j, accrued)) continue;
+      for (const l of j.lines) {
+        if (l.account.category !== "ASSET" && l.account.category !== "LIABILITY") continue;
+        if (matched.has(j) && l.account.code === ACCUMULATED_DEPRECIATION_ACCOUNT_CODE) continue;
+        const entry = carried.get(l.account.id) ?? {
+          account: bookAccountOf(l.account),
+          balance: 0,
+        };
+        entry.balance += naturalAmount(l);
+        carried.set(l.account.id, entry);
+      }
+    }
+  }
+  return [...carried.values()];
+}
+
 /** 事業用の口座・電子マネー等か（帳簿に残高を持つ出どころ）。クレジットカードは事業主借で受けるので持たない */
 export function isBookSource(source: MoneySource): boolean {
   if (source.type === "cash") return false;
@@ -146,25 +258,20 @@ export function isBookSource(source: MoneySource): boolean {
 
 export function buildAutoBook(input: AutoBookInput): AutoBook {
   const accounts = new Map<string, BookAccount>();
-  const realKey = (a: AccountRef) => {
-    const key = `acct:${a.id}`;
-    if (!accounts.has(key)) {
-      accounts.set(key, {
-        key,
-        code: a.code,
-        name: a.name,
-        category: toBookCategory(a.category),
-        sub: null,
-      });
-    }
-    return key;
+  const register = (a: BookAccount) => {
+    if (!accounts.has(a.key)) accounts.set(a.key, a);
+    return a.key;
   };
-  const ownKey = (kind: "draw" | "contribution" | "capital") => {
+  const realKey = (a: AccountRef) => register(bookAccountOf(a));
+  const ownerAccount = (kind: OwnerKind) => {
     const real = input.own[kind];
-    if (real) return realKey(real);
-    const key = `owner:${kind}`;
-    if (!accounts.has(key)) accounts.set(key, OWNER_ACCOUNTS[kind]);
-    return key;
+    return real ? bookAccountOf(real) : OWNER_ACCOUNTS[kind];
+  };
+  const ownKey = (kind: OwnerKind) => register(ownerAccount(kind));
+  const owner = {
+    draw: ownerAccount("draw").key,
+    contribution: ownerAccount("contribution").key,
+    capital: ownerAccount("capital").key,
   };
   const sourceKey = (source: MoneySource) => {
     if (source.type === "cash") throw new Error("現金は帳簿に残高を持たない");
@@ -212,22 +319,48 @@ export function buildAutoBook(input: AutoBookInput): AutoBook {
 
   const out: Omit<AutoJournal, "no">[] = [];
 
-  // 期首: 事業用の口座・電子マネー等の残高を元入金に
-  for (const o of input.openings) {
-    if (!isBookSource(o.source) || o.balance === 0) continue;
-    const line = moneyLine(o.source, o.balance)!;
-    const capital = ownKey("capital");
+  // 期首: 事業用の口座・電子マネー等の残高と、前年から繰り越す資産・負債の残高を元入金に
+  const pushOpening = (label: string, line: BookLine) => {
+    const capital = () => ownKey("capital");
     out.push({
       date: input.startDate,
-      description: `期首残高（${o.source.type === "cash" ? "現金" : o.source.name}）`,
+      description: `期首残高（${label}）`,
       source: "opening",
       refId: null,
-      lines: balanced(
-        [line],
-        () => capital,
-        () => capital,
-      ),
+      lines: balanced([line], capital, capital),
     });
+  };
+  for (const o of input.openings) {
+    if (!isBookSource(o.source) || o.balance === 0) continue;
+    pushOpening(o.source.type === "cash" ? "現金" : o.source.name, moneyLine(o.source, o.balance)!);
+  }
+  const carriedAccounts = input.carriedAccounts ?? [];
+  const carried = new Map<string, CarriedBalance>();
+  for (const c of [...carriedAccounts, ...(input.carried ?? [])]) {
+    // 事業主貸・事業主借・元入金の残高は、翌年の元入金にまとまる（差として元入金に入る）
+    if (Object.values(owner).includes(c.account.key)) continue;
+    const sum = (carried.get(c.account.key)?.balance ?? 0) + c.balance;
+    carried.set(c.account.key, { account: c.account, balance: Math.round(sum * 100) / 100 });
+  }
+  for (const { account, balance } of [...carried.values()].sort((a, b) =>
+    compareBookAccounts(a.account, b.account),
+  )) {
+    if (balance === 0) continue;
+    const natural = naturalSide(account.category);
+    pushOpening(account.sub ? `${account.name}・${account.sub}` : account.name, {
+      key: register(account),
+      side: balance > 0 ? natural : opposite(natural),
+      amount: Math.abs(balance),
+    });
+  }
+
+  // 台帳から入れる仕訳
+  for (const p of input.postings ?? []) {
+    const lines = p.lines
+      .filter((l) => l.amount !== 0)
+      .map((l) => ({ key: register(l.account), side: l.side, amount: l.amount }));
+    if (lines.length === 0) continue;
+    out.push({ ...p, lines: withOwner(lines) });
   }
 
   // 明細（振替・チャージの組は組ごとに 1 本）
@@ -286,18 +419,11 @@ export function buildAutoBook(input: AutoBookInput): AutoBook {
       lines: journalLines(j),
     });
   }
+  const matched = matchJournals(input.records, unlinked);
   for (const r of input.records) {
     if (r.journalEntryId !== null || !PL_CATEGORIES.has(r.account.category)) continue;
-    // 同じ科目・同じ額の損益の行を持つ、まだ使っていない仕訳（減価償却など）があればそれを使う
-    const match = unlinked.find(
-      (j) =>
-        !usedJournals.has(j.id) &&
-        j.lines.some(
-          (l) =>
-            l.account.id === r.account.id &&
-            (l.side === naturalSide(l.account.category) ? l.amount : -l.amount) === r.amount,
-        ),
-    );
+    // 同じ科目・同じ額の仕訳（減価償却など）があればそれを使う
+    const match = matched.get(r.id);
     if (match) {
       usedJournals.add(match.id);
       out.push({
@@ -320,28 +446,15 @@ export function buildAutoBook(input: AutoBookInput): AutoBook {
     });
   }
   const skippedJournals: AutoBook["skippedJournals"] = [];
-  const hasPl = (j: AutoJournalInput) => j.lines.some((l) => PL_CATEGORIES.has(l.account.category));
-  // 発生（売掛金の借方・買掛金の貸方）が帳簿に入る売掛金・買掛金の科目
-  const accruedAccounts = new Set(
-    input.journals
-      .filter((j) => usedJournals.has(j.id) || !hasPl(j))
-      .flatMap((j) => j.lines)
-      .filter(
-        (l) =>
-          SETTLED_ACCOUNT_CODES.has(l.account.code) && l.side === naturalSide(l.account.category),
-      )
-      .map((l) => l.account.id),
+  const accrued = accruedAccounts(
+    input.journals.filter((j) => usedJournals.has(j.id) || !hasPl(j)),
   );
-  const settlesUnknown = (j: AutoJournalInput) =>
-    j.lines.some(
-      (l) =>
-        SETTLED_ACCOUNT_CODES.has(l.account.code) &&
-        l.side !== naturalSide(l.account.category) &&
-        !accruedAccounts.has(l.account.id),
-    );
+  for (const c of carriedAccounts) {
+    if (c.balance > 0) accrued.add(Number(c.account.key.slice("acct:".length)));
+  }
   for (const j of unlinked) {
     if (usedJournals.has(j.id)) continue;
-    if (hasPl(j) || settlesUnknown(j)) {
+    if (hasPl(j) || settlesUnknown(j, accrued)) {
       skippedJournals.push({ id: j.id, date: j.date, description: j.description });
       continue;
     }
@@ -354,7 +467,17 @@ export function buildAutoBook(input: AutoBookInput): AutoBook {
     });
   }
 
-  const SOURCE_ORDER = { opening: 0, journal: 1, record: 2, entry: 3, pair: 4 } as const;
+  const SOURCE_ORDER = {
+    opening: 0,
+    asset: 1,
+    loan: 2,
+    bill: 3,
+    journal: 4,
+    record: 5,
+    entry: 6,
+    pair: 7,
+    inventory: 8,
+  } as const;
   out.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -364,11 +487,12 @@ export function buildAutoBook(input: AutoBookInput): AutoBook {
   return {
     journals: out.map((j, i) => ({ ...j, no: i + 1 })),
     accounts,
+    owner,
     skippedJournals,
   };
 }
 
-const OWNER_ACCOUNTS: Record<"draw" | "contribution" | "capital", BookAccount> = {
+const OWNER_ACCOUNTS: Record<OwnerKind, BookAccount> = {
   draw: { key: "owner:draw", code: "1900", name: "事業主貸", category: "ASSET", sub: null },
   contribution: {
     key: "owner:contribution",

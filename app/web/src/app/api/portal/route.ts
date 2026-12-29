@@ -3,9 +3,10 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { actualRows } from "@/lib/ledger/actuals";
 import { actualWhere, scopedAmount, ScopeQuery } from "@/lib/ledger/scope";
+import { loadPlAdjustments } from "@/lib/accounting/book-postings-data";
 
 // GET /api/portal … 税理士ポータル（自テナントの財務サマリ、accountant 以上）。
-//   scope=business（個人事業主モード）は事業の分の実績だけ
+//   scope=business（個人事業主モード）は決算書と同じ額（事業の分の実績と、売掛金・買掛金の発生・棚卸高）
 export const GET = withApi({
   role: "accountant",
   querySchema: ScopeQuery.extend({ fiscalYear: z.coerce.number().int().optional() }),
@@ -26,6 +27,11 @@ export const GET = withApi({
     for (const r of records) {
       const cat = r.account.category;
       totals[cat] = (totals[cat] ?? 0) + scopedAmount(r, query.scope);
+    }
+    if (query.scope === "business") {
+      for (const { account, amount } of await loadPlAdjustments(db, tenantId, fiscalYear)) {
+        totals[account.category] = (totals[account.category] ?? 0) + amount;
+      }
     }
 
     const revenue = totals["REVENUE"] ?? 0;

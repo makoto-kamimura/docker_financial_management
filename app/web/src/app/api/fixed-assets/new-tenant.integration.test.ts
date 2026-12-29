@@ -178,6 +178,11 @@ describe("作ったばかりのテナント", () => {
         j.lines.map((l) => [l.account.name, l.side, l.amount]),
       ),
     ).toEqual([
+      // 取得（お金の出どころは分からないので事業主借）と、償却
+      [
+        ["有形固定資産", "debit", 480_000],
+        ["事業主借", "credit", 480_000],
+      ],
       [
         ["減価償却累計額", "credit", 60_000],
         ["減価償却費", "debit", 60_000],
@@ -231,7 +236,7 @@ describe("作ったばかりのテナント", () => {
     }
   });
 
-  it("売掛金の入金を登録でき、発生の無い入金は帳簿に入れない", async () => {
+  it("売掛金の入金を登録でき、請求した年の売上と、入金した年の戻しが帳簿に入る", async () => {
     const created = await receivablePost(
       makeReq("POST", "/api/receivables", {
         customerName: "得意先",
@@ -253,9 +258,23 @@ describe("作ったばかりのテナント", () => {
     );
     expect(paid.status).toBe(200);
 
-    const b = await book(YEAR + 3);
-    expect(b.data).toEqual([]);
-    expect(b.skippedJournals).toMatchObject([{ description: "得意先 売掛金入金" }]);
+    const linesOf = async (year: number) => {
+      const b = await book(year);
+      // 登録のときに記録した仕訳は、台帳から作る仕訳と重なるので使わない
+      expect(b.skippedJournals).toEqual([]);
+      return b.data
+        .filter((j: { source: string }) => j.source === "bill")
+        .map((j: { date: string; lines: { account: { name: string }; side: string }[] }) => [
+          j.date,
+          ...j.lines.map((l) => `${l.account.name} ${l.side}`),
+        ]);
+    };
+    expect(await linesOf(YEAR + 2)).toEqual([
+      [`${YEAR + 2}-12-20`, "売掛金 debit", "売上高 credit"],
+    ]);
+    expect(await linesOf(YEAR + 3)).toEqual([
+      [`${YEAR + 3}-01-31`, "売上高 debit", "売掛金 credit"],
+    ]);
   });
 
   it("棚卸を確定すると、棚卸資産の実績ができる", async () => {
