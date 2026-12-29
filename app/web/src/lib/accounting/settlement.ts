@@ -2,6 +2,7 @@ import type { TenantDbClient } from "@/lib/server/tenant-db";
 import { ApiError } from "@/lib/server/api-error";
 import { resolvePeriodForDate } from "@/lib/accounting/period";
 import { assertActualsPeriodsEditable } from "@/lib/budget/budget-lock";
+import { SYSTEM_JOURNAL } from "@/lib/accounting/system-journals";
 import { JOURNAL_DETAILS_INCLUDE, syncJournalToFinancialRecords } from "@/lib/accounting/journal";
 import { AP_ACCOUNT_CODE, AR_ACCOUNT_CODE } from "@/lib/accounting/business-accounts";
 
@@ -20,6 +21,7 @@ export const DEFAULT_PAYABLE_EXPENSE_ACCOUNT_CODE = "5000"; // 仕入高（買�
 // 計上する「発生主義での収益/費用認識」は本タスクのスコープ外とする決定による（ユーザー確認済み。
 // 再設計タスク.md D-5d-2 の実装記録を参照）。目的はあくまで試算表・総勘定元帳に発生の仕訳を
 // 残すことであり、FinancialRecord（売掛金/買掛金の残高スナップショット）の挙動は変えない。
+// 個人事業主モードの帳簿と決算書は、この仕訳ではなく売掛金・買掛金の台帳から発生を立てる（book-postings.ts）。
 export async function postIssueRecord(
   db: TenantDbClient,
   tenantId: number,
@@ -54,7 +56,7 @@ export async function postIssueRecord(
     data: {
       tenantId,
       transactionDate: issueDate,
-      description: direction === "receivable" ? "売掛金発生（自動仕訳）" : "買掛金発生（自動仕訳）",
+      description: SYSTEM_JOURNAL.issue[direction],
       paymentMethod: "other",
       taxCategory: "taxable",
       details: {

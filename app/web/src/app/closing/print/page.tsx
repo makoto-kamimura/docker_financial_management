@@ -3,9 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PrintButtons } from "../PrintButtons";
-import type { AccountRow, Statements } from "../statements";
+import type { AccountRow, SheetRow, Statements } from "../statements";
 
-const yen = (v: number) => Math.abs(v).toLocaleString("ja-JP");
+// 負の額は「△1,234」（期末商品棚卸高・減価償却累計額・損失など）
+const yen = (v: number) => `${v < 0 ? "△" : ""}${Math.abs(v).toLocaleString("ja-JP")}`;
 
 /** 収支の区分（見出し・科目ごとの金額・合計） */
 function PlSection({
@@ -27,7 +28,7 @@ function PlSection({
         </td>
       </tr>
       {rows.map((a) => (
-        <tr key={a.accountId}>
+        <tr key={a.key}>
           <td style={{ textAlign: "center", fontSize: "9pt" }}>{a.code}</td>
           <td>{a.name}</td>
           <td className="amount">{yen(a.total)}</td>
@@ -43,17 +44,46 @@ function PlSection({
   );
 }
 
-/** 貸借対照表の科目ごとの行 */
-function BsRows({ rows }: { rows: AccountRow[] }) {
-  return rows.map((a) => (
-    <tr key={a.accountId}>
-      <td>
-        {a.name}
-        <span style={{ fontSize: "8pt", color: "#666", marginLeft: "4px" }}>{a.code}</span>
-      </td>
-      <td className="amount">{yen(a.total)}</td>
-    </tr>
-  ));
+/** 貸借対照表の片側（期首と期末を並べる） */
+function BsSide({
+  title,
+  fiscalYear,
+  rows,
+  total,
+}: {
+  title: string;
+  fiscalYear: number;
+  rows: SheetRow[];
+  total: { opening: number; closing: number };
+}) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th colSpan={3}>{title}</th>
+        </tr>
+        <tr>
+          <th>科目</th>
+          <th style={{ width: "100px" }}>{fiscalYear}年1月1日（期首）</th>
+          <th style={{ width: "100px" }}>{fiscalYear}年12月31日（期末）</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.key}>
+            <td>{r.name}</td>
+            <td className="amount">{r.opening === null ? "" : yen(r.opening)}</td>
+            <td className="amount">{yen(r.total)}</td>
+          </tr>
+        ))}
+        <tr className="total-row">
+          <td>合計</td>
+          <td className="amount">{yen(total.opening)}</td>
+          <td className="amount">{yen(total.closing)}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
 }
 
 function PrintPage() {
@@ -276,7 +306,7 @@ function PrintPage() {
                 </td>
               </tr>
               {pnl.expenses.map((a) => (
-                <tr key={a.accountId}>
+                <tr key={a.key}>
                   <td style={{ textAlign: "center", fontSize: "9pt" }}>{a.code}</td>
                   <td>
                     {a.name}
@@ -329,11 +359,11 @@ function PrintPage() {
                 return (
                   <tr key={m}>
                     <td style={{ textAlign: "center" }}>{m}月</td>
-                    <td className="amount">{d.revenue > 0 ? yen(d.revenue) : ""}</td>
-                    <td className="amount">{d.cogs > 0 ? yen(d.cogs) : ""}</td>
-                    <td className="amount">{d.expense > 0 ? yen(d.expense) : ""}</td>
+                    <td className="amount">{d.revenue !== 0 ? yen(d.revenue) : ""}</td>
+                    <td className="amount">{d.cogs !== 0 ? yen(d.cogs) : ""}</td>
+                    <td className="amount">{d.expense !== 0 ? yen(d.expense) : ""}</td>
                     <td className="amount" style={{ fontWeight: profit !== 0 ? "bold" : "normal" }}>
-                      {profit !== 0 ? (profit < 0 ? "△" : "") + yen(profit) : ""}
+                      {profit !== 0 ? yen(profit) : ""}
                     </td>
                   </tr>
                 );
@@ -352,48 +382,24 @@ function PrintPage() {
         </div>
 
         {/* ─────────────────── 貸借対照表（青色申告のみ） ─────────────────── */}
-        {isBlue && (
+        {isBlue && bs.sheet && (
           <div className="doc-section page-break">
             <h2 className="text-lg font-bold border-b-2 border-gray-800 mb-3 pb-1">
               貸借対照表（{fiscalYear}年12月31日現在）
             </h2>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-              <div>
-                <table>
-                  <thead>
-                    <tr>
-                      <th colSpan={2}>資産の部</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <BsRows rows={bs.assets} />
-                    <tr className="total-row">
-                      <td>資産合計</td>
-                      <td className="amount">{yen(bs.assetTotal)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <div>
-                <table>
-                  <thead>
-                    <tr>
-                      <th colSpan={2}>負債・資本の部</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <BsRows rows={bs.liabilities} />
-                    <tr className="total-row">
-                      <td>負債合計</td>
-                      <td className="amount">{yen(bs.liabilityTotal)}</td>
-                    </tr>
-                    <tr style={{ background: "#e0f2fe", fontWeight: "bold" }}>
-                      <td>純資産（資産−負債）</td>
-                      <td className="amount">{yen(bs.equity)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <BsSide
+                title="資産の部"
+                fiscalYear={fiscalYear}
+                rows={bs.sheet.left}
+                total={bs.sheet.leftTotal}
+              />
+              <BsSide
+                title="負債・資本の部"
+                fiscalYear={fiscalYear}
+                rows={bs.sheet.right}
+                total={bs.sheet.rightTotal}
+              />
             </div>
           </div>
         )}
@@ -418,7 +424,7 @@ function PrintPage() {
                 {pnl.expenses
                   .filter((e) => (e.businessRate ?? 100) < 100)
                   .map((e) => (
-                    <tr key={e.accountId}>
+                    <tr key={e.key}>
                       <td>{e.name}</td>
                       <td className="amount">{yen(e.total)}</td>
                       <td style={{ textAlign: "center" }}>{e.businessRate}%</td>

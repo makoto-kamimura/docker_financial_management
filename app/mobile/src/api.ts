@@ -2423,7 +2423,8 @@ export async function fetchInvoices(): Promise<Invoice[]> {
 
 // ── 決算（閲覧のみ。決算確定・申告書類・e-Tax XML は web 版）──────────────────────
 export type ClosingAccountRow = {
-  accountId: number;
+  key: string;
+  accountId: number | null;
   code: string;
   name: string;
   soleName?: string | null;
@@ -2433,6 +2434,9 @@ export type ClosingAccountRow = {
   businessRate?: number;
   deductible?: number;
 };
+
+/** 貸借対照表の行。opening は期首の残高（期首の欄が無い科目は null） */
+export type ClosingSheetRow = ClosingAccountRow & { opening: number | null };
 
 // web 版 /closing と同じ GET /closing/statements の内容
 export type ClosingStatements = {
@@ -2454,6 +2458,14 @@ export type ClosingStatements = {
     liabilities: ClosingAccountRow[];
     liabilityTotal: number;
     equity: number;
+    /** 青色申告決算書の形（個人事業主モードだけ） */
+    sheet: {
+      left: ClosingSheetRow[];
+      right: ClosingSheetRow[];
+      leftTotal: { opening: number; closing: number };
+      rightTotal: { opening: number; closing: number };
+    } | null;
+    notices: string[];
   };
   ratios: {
     currentRatio: number | null;

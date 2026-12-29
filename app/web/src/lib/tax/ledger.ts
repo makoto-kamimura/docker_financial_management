@@ -7,6 +7,7 @@ import type { LedgerAmountKey, LedgerPlan, TaxLedger } from "@/lib/shared/tax-es
 import { actualRows } from "@/lib/ledger/actuals";
 import { actualWhere, scopedAmount, SCOPE_SELECT } from "@/lib/ledger/scope";
 import { loanBalanceAt, LOAN_INCLUDE } from "@/lib/assets/loan-balance";
+import { loadPlAdjustments } from "@/lib/accounting/book-postings-data";
 import type { TenantDbClient } from "@/lib/server/tenant-db";
 
 /** 下書きに使う科目。通勤手当（H-1017）は非課税なので給与に入れない */
@@ -214,7 +215,8 @@ export async function loadTaxLedger(
 }
 
 /**
- * 事業の利益（収入 − 原価 − 経費の事業の分）。決算書（closing/statements）と同じ集計に、
+ * 事業の利益（収入 − 原価 − 経費の事業の分）。決算書（closing/statements）と同じ集計
+ * （売掛金・買掛金の発生と棚卸高を含む）に、
  * 入力月以降は事業の予算（scope=BUSINESS）を合わせる
  */
 async function loadBusinessIncome(
@@ -223,7 +225,7 @@ async function loadBusinessIncome(
   year: number,
   fromMonth: number | null,
 ) {
-  const [records, budgets] = await Promise.all([
+  const [records, adjustments, budgets] = await Promise.all([
     db.financialRecord.findMany({
       where: { tenantId, ...actualWhere("business"), period: { fiscalYear: year } },
       select: {
@@ -234,6 +236,7 @@ async function loadBusinessIncome(
         period: { select: { month: true } },
       },
     }),
+    loadPlAdjustments(db, tenantId, year),
     fromMonth === null
       ? Promise.resolve([])
       : db.budget.findMany({
@@ -251,12 +254,16 @@ async function loadBusinessIncome(
   const book = new MonthlyBook();
   const signs = new Map<string, number>();
   for (const r of actualRows(records)) {
-    const key = String(r.accountId);
+    const key = `acct:${r.accountId}`;
     signs.set(key, sign(r.account.category));
     book.addActual(key, r.period.month, scopedAmount(r, "business"));
   }
+  for (const { account, month, amount } of adjustments) {
+    signs.set(account.key, sign(account.category));
+    book.addActual(account.key, month, amount);
+  }
   for (const b of budgets) {
-    const key = String(b.accountId);
+    const key = `acct:${b.accountId}`;
     signs.set(key, sign(b.account.category));
     book.addBudget(key, b.period.month, Number(b.amount));
   }

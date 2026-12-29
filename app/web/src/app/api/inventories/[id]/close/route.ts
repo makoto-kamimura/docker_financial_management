@@ -3,6 +3,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { assertActualsDateEditable } from "@/lib/budget/budget-lock";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { resolvePeriodForDate } from "@/lib/accounting/period";
+import { SYSTEM_JOURNAL } from "@/lib/accounting/system-journals";
 import { invalidateClosingCaches } from "@/lib/server/closing-cache";
 
 // D-5d-4: 棚卸資産科目。従来は "1200"（当座預金）を誤って参照しており、棚卸確定のたびに
@@ -41,6 +42,7 @@ export const POST = withApi({
       // 見つかる場合のみ）。choke-point 同期は呼ばない — 期末棚卸による売上原価の調整を
       // P/L（KPI・決算書・e-Tax）へ反映するかは別途の会計処理判断であり本タスクのスコープ外
       // （D-5d-2 と同じ方針。再設計タスク.md D-5d-4 の実装記録を参照）。
+      // 個人事業主モードの帳簿と決算書は、この仕訳ではなく棚卸の台帳から作る（book-postings.ts）。
       const cogsAccount = await db.account.findFirst({
         where: { tenantId, code: COGS_ACCOUNT_CODE },
       });
@@ -49,7 +51,7 @@ export const POST = withApi({
           data: {
             tenantId,
             transactionDate: inventory.inventoryDate,
-            description: `棚卸確定（${inventory.name}）（自動仕訳）`,
+            description: SYSTEM_JOURNAL.inventoryClose(inventory.name),
             paymentMethod: "other",
             taxCategory: "non_taxable",
             details: {

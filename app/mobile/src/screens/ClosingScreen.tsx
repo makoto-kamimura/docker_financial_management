@@ -11,6 +11,7 @@ import {
 import {
   fetchClosing,
   type ClosingAccountRow,
+  type ClosingSheetRow,
   type ClosingStatements,
   type ViewMode,
 } from "../api";
@@ -54,7 +55,7 @@ function AccountLines({
   return (
     <>
       {rows.map((a) => (
-        <View key={a.accountId} style={s.line}>
+        <View key={a.key} style={s.line}>
           <Text style={s.code}>{a.code}</Text>
           <Text style={s.lineName} numberOfLines={1}>
             {displayName(a, viewMode)}
@@ -65,6 +66,33 @@ function AccountLines({
           <Text style={[s.lineAmount, { color }]}>{yen(amountOf(a))}</Text>
         </View>
       ))}
+    </>
+  );
+}
+
+/** 貸借対照表の片側。期首は期末の下に小さく出す */
+function SheetLines({
+  title,
+  rows,
+  total,
+}: {
+  title: string;
+  rows: ClosingSheetRow[];
+  total: number;
+}) {
+  return (
+    <>
+      <SectionTitle>{title}</SectionTitle>
+      {rows.map((r) => (
+        <View key={r.key} style={s.line}>
+          <Text style={s.lineName}>{r.name}</Text>
+          <View style={s.sheetAmounts}>
+            <Text style={s.lineAmount}>{yen(r.total)}</Text>
+            {r.opening !== null && <Text style={s.muted}>期首 {yen(r.opening)}</Text>}
+          </View>
+        </View>
+      ))}
+      <TotalLine label="合計（期末）" value={total} color="#1e293b" />
     </>
   );
 }
@@ -200,6 +228,14 @@ export function ClosingScreen({ viewMode }: Props) {
             ))}
           </View>
 
+          {bs.notices.length > 0 && (
+            <Notice>
+              {["決算を確定する前に確かめてください。", ...bs.notices.map((n) => `・${n}`)].join(
+                "\n",
+              )}
+            </Notice>
+          )}
+
           <TabBar tabs={TABS} value={tab} onChange={setTab} />
           <Card style={{ marginTop: 8 }}>
             {tab === "pnl" && (
@@ -249,7 +285,22 @@ export function ClosingScreen({ viewMode }: Props) {
               </>
             )}
 
-            {tab === "bs" && (
+            {tab === "bs" && bs.sheet && (
+              <>
+                <SheetLines
+                  title="資産の部"
+                  rows={bs.sheet.left}
+                  total={bs.sheet.leftTotal.closing}
+                />
+                <SheetLines
+                  title="負債・資本の部"
+                  rows={bs.sheet.right}
+                  total={bs.sheet.rightTotal.closing}
+                />
+              </>
+            )}
+
+            {tab === "bs" && !bs.sheet && (
               <>
                 <SectionTitle>資産の部</SectionTitle>
                 <AccountLines rows={bs.assets} viewMode={viewMode} color="#047857" />
@@ -277,9 +328,9 @@ export function ClosingScreen({ viewMode }: Props) {
                         {data.fiscalYear}年{m}月
                       </Text>
                       <Text style={s.muted}>
-                        収入 {d.revenue > 0 ? yen(d.revenue) : "—"} ・ 原価{" "}
-                        {d.cogs > 0 ? yen(d.cogs) : "—"} ・ 経費{" "}
-                        {d.expense > 0 ? yen(d.expense) : "—"}
+                        収入 {d.revenue !== 0 ? yen(d.revenue) : "—"} ・ 原価{" "}
+                        {d.cogs !== 0 ? yen(d.cogs) : "—"} ・ 経費{" "}
+                        {d.expense !== 0 ? yen(d.expense) : "—"}
                       </Text>
                       <Text style={[s.monthProfit, { color: profit >= 0 ? "#1e293b" : "#dc2626" }]}>
                         差引利益 {yenNet(profit)}
@@ -306,7 +357,7 @@ export function ClosingScreen({ viewMode }: Props) {
 
             {tab === "trial" &&
               data.trialBalance.map((a) => (
-                <View key={a.accountId} style={s.line}>
+                <View key={a.key} style={s.line}>
                   <Text style={s.code}>{a.code}</Text>
                   <Text style={s.lineName} numberOfLines={1}>
                     {displayName(a, viewMode)}
@@ -419,6 +470,7 @@ const s = StyleSheet.create({
   code: { fontSize: 10, color: "#94a3b8", width: 52 },
   lineName: { flex: 1, fontSize: 12, color: "#334155" },
   lineAmount: { fontSize: 12, fontWeight: "600" },
+  sheetAmounts: { alignItems: "flex-end" },
   totalLine: { borderTopWidth: 1, borderTopColor: "#e2e8f0", marginBottom: 10 },
   totalLabel: { flex: 1, fontSize: 13, fontWeight: "700", color: "#1e293b" },
   totalValue: { fontSize: 14, fontWeight: "700" },

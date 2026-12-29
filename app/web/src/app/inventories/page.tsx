@@ -3,8 +3,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
+import { InfoNote } from "@/components/Explain";
 import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
+import { useViewMode } from "@/lib/client/use-view-mode";
+import { LEDGER_HELP } from "@/lib/shared/help-texts";
 
 type InventoryItem = {
   itemName: string;
@@ -48,11 +51,10 @@ const EMPTY_ITEM = (): InventoryItem => ({
   totalAmount: 0,
 });
 
-function NewInventoryModal({ onClose }: { onClose: () => void }) {
+function NewInventoryModal({ year, onClose }: { year: number; onClose: () => void }) {
   const qc = useQueryClient();
-  const currentYear = new Date().getFullYear();
-  const [name, setName] = useState(`${currentYear}年度棚卸`);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [name, setName] = useState(`${year}年度棚卸`);
+  const [date, setDate] = useState(`${year}-12-31`);
   const [valuationMethod, setMethod] = useState("last_purchase");
   const [items, setItems] = useState<InventoryItem[]>([EMPTY_ITEM()]);
   const [saving, setSaving] = useState(false);
@@ -248,6 +250,7 @@ function NewInventoryModal({ onClose }: { onClose: () => void }) {
 export default function InventoriesPage() {
   // 対象年度は左のメニューで選ぶ（全画面で共通）
   const year = useFiscalYear();
+  const viewMode = useViewMode();
   const [showModal, setShowModal] = useState(false);
   const qc = useQueryClient();
 
@@ -281,6 +284,8 @@ export default function InventoriesPage() {
           + 棚卸入力
         </button>
       </div>
+
+      {viewMode === "sole" && <InfoNote>{LEDGER_HELP.inventory}</InfoNote>}
 
       <div className="flex items-center gap-3 mb-4">
         <YearBadge />
@@ -364,7 +369,7 @@ export default function InventoriesPage() {
         </div>
       )}
 
-      {showModal && <NewInventoryModal onClose={() => setShowModal(false)} />}
+      {showModal && <NewInventoryModal year={year} onClose={() => setShowModal(false)} />}
     </AppShell>
   );
 }
