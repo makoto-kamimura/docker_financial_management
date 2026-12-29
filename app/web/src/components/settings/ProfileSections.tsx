@@ -15,13 +15,6 @@ type BusinessProfile = {
   openedOn: string;
   blueReturn: boolean;
   invoiceNumber: string;
-  taxationType: string;
-};
-
-const TAX_TYPE_LABELS: Record<string, string> = {
-  exempt: "免税事業者",
-  general: "課税事業者（原則課税）",
-  simplified: "課税事業者（簡易課税）",
 };
 
 // ── 表示名セクション ─────────────────────────────────────────────
@@ -229,7 +222,6 @@ export function BusinessProfileSection() {
     openedOn: "",
     blueReturn: false,
     invoiceNumber: "",
-    taxationType: "exempt",
   });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<SaveMessage>(null);
@@ -245,7 +237,6 @@ export function BusinessProfileSection() {
             openedOn: data.openedOn ? data.openedOn.slice(0, 10) : "",
             blueReturn: data.blueReturn ?? false,
             invoiceNumber: data.invoiceNumber ?? "",
-            taxationType: data.taxationType ?? "exempt",
           });
       });
   }, []);
@@ -307,34 +298,15 @@ export function BusinessProfileSection() {
             />
           </label>
           <label className="block">
-            <span className="text-xs font-medium text-slate-600">
-              既定の課税方式（年度別設定が無い場合に使用）
-            </span>
-            <select
+            <span className="text-xs font-medium text-slate-600">インボイス登録番号</span>
+            <input
               className="input-field mt-1 w-full"
-              value={form.taxationType}
-              onChange={(e) => f("taxationType", e.target.value)}
-            >
-              {Object.entries(TAX_TYPE_LABELS).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-slate-400 mt-1">
-              「税制設定」タブの消費税設定で対象年度の設定があれば、そちらが優先されます。
-            </p>
+              value={form.invoiceNumber}
+              onChange={(e) => f("invoiceNumber", e.target.value)}
+              placeholder="T1234567890123"
+            />
           </label>
         </div>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-600">インボイス登録番号</span>
-          <input
-            className="input-field mt-1 w-full"
-            value={form.invoiceNumber}
-            onChange={(e) => f("invoiceNumber", e.target.value)}
-            placeholder="T1234567890123"
-          />
-        </label>
         <label className="flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"

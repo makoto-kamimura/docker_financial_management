@@ -16,31 +16,18 @@ import {
   type Account,
   type SettingsSnapshot,
 } from "../api";
-import { Button, Card, EmptyText, Input, Notice, SectionTitle, TabBar } from "../components/ui";
+import { Button, Card, Input, Notice, SectionTitle, TabBar } from "../components/ui";
 import { SsoCard } from "../components/SsoCard";
 import { SETTINGS_HELP } from "../shared/help-texts";
 import { CATEGORY_LABEL, categoryRank } from "../shared/labels";
 import { screenStyles } from "../components/styles";
 
-type Tab = "profile" | "tax" | "security" | "accountNames";
+type Tab = "profile" | "security" | "accountNames";
 const TABS = [
   ["profile", "基本設定"],
-  ["tax", "消費税設定"],
   ["security", "セキュリティ"],
   ["accountNames", "科目名設定"],
 ] as const;
-
-// 課税方式（web 版の TAX_TYPE_LABELS / PAYMENT_METHODS と同じ）
-const TAX_TYPE_LABELS: Record<string, string> = {
-  exempt: "免税事業者",
-  general: "課税事業者（原則課税）",
-  simplified: "課税事業者（簡易課税）",
-};
-const PAYMENT_METHODS: Record<string, string> = {
-  exempt: "免税",
-  general: "原則課税",
-  simplified: "簡易課税",
-};
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -157,38 +144,11 @@ export function SettingsScreen() {
                 <Row label="屋号" value={profile?.tradeName ?? ""} />
                 <Row label="氏名" value={profile?.ownerName ?? ""} />
                 <Row label="開業日" value={profile?.openedOn?.slice(0, 10) ?? ""} />
-                <Row
-                  label="既定の課税方式"
-                  value={
-                    TAX_TYPE_LABELS[profile?.taxationType ?? "exempt"] ??
-                    profile?.taxationType ??
-                    ""
-                  }
-                />
                 <Row label="インボイス登録番号" value={profile?.invoiceNumber ?? ""} />
                 <Row
                   label="青色申告（65万円控除）"
                   value={profile?.blueReturn ? "する" : "しない"}
                 />
-              </Card>
-            )}
-
-            {tab === "tax" && (
-              <Card>
-                <SectionTitle note={SETTINGS_HELP.tax}>消費税設定</SectionTitle>
-                {data.taxSettings.length === 0 ? (
-                  <EmptyText>
-                    年度別の設定はありません（事業者情報の既定の課税方式を使います）。
-                  </EmptyText>
-                ) : (
-                  data.taxSettings.map((t) => (
-                    <Row
-                      key={t.taxYear}
-                      label={`${t.taxYear}年`}
-                      value={`${PAYMENT_METHODS[t.taxationType] ?? t.taxationType}${t.simplifiedRate ? ` ・ みなし仕入率 ${t.simplifiedRate}%` : ""}`}
-                    />
-                  ))
-                )}
               </Card>
             )}
 

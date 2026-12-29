@@ -2425,7 +2425,7 @@ export async function fetchInvoices(): Promise<Invoice[]> {
   return json.data ?? [];
 }
 
-// ── 決算（閲覧のみ。決算確定・申告書類・e-Tax XML は web 版）──────────────────────
+// ── 決算（閲覧のみ。決算確定・申告書類は web 版）──────────────────────
 export type ClosingAccountRow = {
   key: string;
   accountId: number | null;
@@ -2598,12 +2598,9 @@ export type BusinessProfile = {
   openedOn: string | null;
   blueReturn: boolean;
   invoiceNumber: string | null;
-  taxationType: string | null;
 };
-export type TaxSetting = { taxYear: number; taxationType: string; simplifiedRate: string | null };
 export type SettingsSnapshot = {
   profile: BusinessProfile | null;
-  taxSettings: TaxSetting[];
   mfaEnabled: boolean;
   /** 自分の表示名とログインのメールアドレス */
   userName: string;
@@ -2611,12 +2608,11 @@ export type SettingsSnapshot = {
 };
 
 export async function fetchSettingsSnapshot(): Promise<SettingsSnapshot> {
-  const [profile, tax, me] = await Promise.all([
+  const [profile, me] = await Promise.all([
     request<{ data?: BusinessProfile | null }>(
       "/business-profile",
       "事業者情報の取得に失敗しました",
     ),
-    request<{ data?: TaxSetting[] }>("/tax-settings", "消費税設定の取得に失敗しました"),
     request<{ user?: { mfaEnabled?: boolean; name?: string; email?: string } }>(
       "/auth/me",
       "ユーザー情報の取得に失敗しました",
@@ -2624,7 +2620,6 @@ export async function fetchSettingsSnapshot(): Promise<SettingsSnapshot> {
   ]);
   return {
     profile: profile.data ?? null,
-    taxSettings: tax.data ?? [],
     mfaEnabled: me.user?.mfaEnabled ?? false,
     userName: me.user?.name ?? "",
     email: me.user?.email ?? "",
