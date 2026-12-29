@@ -16,6 +16,8 @@ import { PersonalAsset } from "@/components/assets/types";
 import { PersonalAssetFormModal } from "@/components/assets/PersonalAssetFormModal";
 import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
+import { Notice } from "@/components/ui";
+import { ensureOk } from "@/lib/client/ensure-ok";
 
 // 評価額・資産計上・負債は、推移と総資産サマリ（ダッシュボード）の元データでもあるので一緒に取り直す
 export function useInvalidateAssets() {
@@ -99,11 +101,14 @@ export function PersonalAssetsSection() {
   });
 
   const patch = (id: number, body: Record<string, unknown>) =>
-    fetch(`/api/personal-assets/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    ensureOk(
+      fetch(`/api/personal-assets/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      "保存に失敗しました",
+    );
 
   // 評価額の入れ直し（資産そのもの、または内訳）。内訳は全件を送り、変えた内訳だけ値を差し替える
   const valueMut = useMutation({
@@ -123,7 +128,8 @@ export function PersonalAssetsSection() {
   });
 
   const delMut = useMutation({
-    mutationFn: (id: number) => fetch(`/api/personal-assets/${id}`, { method: "DELETE" }),
+    mutationFn: (id: number) =>
+      ensureOk(fetch(`/api/personal-assets/${id}`, { method: "DELETE" }), "削除に失敗しました"),
     onSuccess: invalidateAssets,
   });
 
@@ -133,6 +139,8 @@ export function PersonalAssetsSection() {
       patch(vars.id, { countAsAsset: vars.countAsAsset }),
     onSuccess: invalidateAssets,
   });
+
+  const failure = valueMut.error ?? countMut.error ?? delMut.error;
 
   const assets = data ?? [];
   const total = assets
@@ -159,6 +167,12 @@ export function PersonalAssetsSection() {
           + 資産を登録
         </button>
       </div>
+
+      {failure && (
+        <Notice tone="error" className="mb-4">
+          {failure.message}
+        </Notice>
+      )}
 
       {isLoading ? (
         <p className="text-slate-400 text-sm">読み込み中…</p>

@@ -5,6 +5,7 @@ import { badRequest, notFound } from "@/lib/server/api-error";
 import { invalidateCache } from "@/lib/server/redis";
 import { recalcMonthlyPaymentAtRateChange, ymIndex } from "@/lib/shared/debt-schedule";
 import type { Loan, LoanInterestRateChange } from "@prisma/client";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const RateChangeSchema = z.object({
   effectiveOn: z.string().min(1), // 金利変更日
@@ -91,7 +92,7 @@ export const POST = withApi({
     const reference = calcReference(loan, existing, effectiveOn, body.interestRate);
     const actual = body.monthlyPayment ?? null;
 
-    const change = await db.$transaction(async (tx) => {
+    const change = await withClosedBooksKept(db, user.tenantId, async (tx) => {
       const created = await tx.loanInterestRateChange.create({
         data: {
           loanId: id,

@@ -2,6 +2,7 @@ import type { TenantDbClient } from "@/lib/server/tenant-db";
 import { ApiError } from "@/lib/server/api-error";
 import { resolvePeriodForDate } from "@/lib/accounting/period";
 import { assertActualsPeriodsEditable } from "@/lib/budget/budget-lock";
+import { assertYearOpen } from "@/lib/accounting/closing-lock";
 import { SYSTEM_JOURNAL } from "@/lib/accounting/system-journals";
 import { JOURNAL_DETAILS_INCLUDE, syncJournalToFinancialRecords } from "@/lib/accounting/journal";
 import { AP_ACCOUNT_CODE, AR_ACCOUNT_CODE } from "@/lib/accounting/business-accounts";
@@ -86,6 +87,7 @@ export async function createSettlementJournal(
     missingAccountsMessage: string; // 科目未整備時の 500 メッセージ
   },
 ): Promise<void> {
+  await assertYearOpen(db, opts.paidOn.getFullYear());
   const paymentCode = opts.paymentAccountCode ?? DEFAULT_PAYMENT_ACCOUNT_CODE;
   const [paymentAccount, counterAccount] = await Promise.all([
     db.account.findFirst({ where: { tenantId, code: paymentCode } }),

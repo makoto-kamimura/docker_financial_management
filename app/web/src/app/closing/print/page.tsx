@@ -3,44 +3,100 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PrintButtons } from "../PrintButtons";
-import type { AccountRow, SheetRow, Statements } from "../statements";
+import type { SheetRow, Statements } from "../statements";
+import type { DepreciationRow } from "@/lib/accounting/depreciation-schedule";
+import { incomeStatementLines, type StatementLine } from "@/lib/accounting/income-statement";
 
 // 負の額は「△1,234」（期末商品棚卸高・減価償却累計額・損失など）
 const yen = (v: number) => `${v < 0 ? "△" : ""}${Math.abs(v).toLocaleString("ja-JP")}`;
 
-/** 収支の区分（見出し・科目ごとの金額・合計） */
-function PlSection({
-  title,
-  rows,
-  totalLabel,
-  total,
-}: {
-  title: string;
-  rows: AccountRow[];
-  totalLabel: string;
-  total: number;
-}) {
+const ymdJa = (ymd: string) => ymd.replaceAll("-", "/");
+
+const LINE_STYLE: Record<StatementLine["kind"], React.CSSProperties> = {
+  section: { background: "#dbe4ff", fontWeight: "bold" },
+  account: {},
+  total: { background: "#e8e8e8", fontWeight: "bold" },
+  result: { background: "#dcfce7", fontWeight: "bold" },
+};
+
+/** 損益計算書の 1 行（欄の番号・科目コード・科目・金額） */
+function PlLine({ line }: { line: StatementLine }) {
+  if (line.kind === "section") {
+    return (
+      <tr style={LINE_STYLE.section}>
+        <td colSpan={4}>【{line.label}】</td>
+      </tr>
+    );
+  }
   return (
-    <>
-      <tr>
-        <td colSpan={3} style={{ background: "#dbe4ff", fontWeight: "bold", padding: "4px 6px" }}>
-          【{title}】
-        </td>
-      </tr>
-      {rows.map((a) => (
-        <tr key={a.key}>
-          <td style={{ textAlign: "center", fontSize: "9pt" }}>{a.code}</td>
-          <td>{a.name}</td>
-          <td className="amount">{yen(a.total)}</td>
+    <tr style={LINE_STYLE[line.kind]}>
+      <td style={{ textAlign: "center" }}>{line.no}</td>
+      <td style={{ textAlign: "center", fontSize: "9pt" }}>{line.code}</td>
+      <td>
+        {line.label}
+        {line.rate !== undefined && (
+          <span style={{ fontSize: "8pt", color: "#666", marginLeft: "6px" }}>
+            （按分{line.rate}%）
+          </span>
+        )}
+      </td>
+      <td className="amount">{yen(line.amount ?? 0)}</td>
+    </tr>
+  );
+}
+
+/** 減価償却費の計算（青色申告決算書の 3 ページ目） */
+function DepreciationTable({ rows }: { rows: DepreciationRow[] }) {
+  const cell = (v: number | null) => (v === null ? "" : yen(v));
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>名称</th>
+          <th>取得年月</th>
+          <th>取得価額（償却保証額）</th>
+          <th>償却の基礎になる金額</th>
+          <th>償却方法</th>
+          <th>耐用年数</th>
+          <th>償却率</th>
+          <th>償却期間</th>
+          <th>本年分の償却費</th>
+          <th>未償却残高</th>
+          <th>摘要</th>
         </tr>
-      ))}
-      <tr className="total-row">
-        <td colSpan={2} style={{ textAlign: "right" }}>
-          {totalLabel}
-        </td>
-        <td className="amount">{yen(total)}</td>
-      </tr>
-    </>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <td>{r.name}</td>
+            <td style={{ textAlign: "center" }}>{ymdJa(r.acquiredOn).slice(0, 7)}</td>
+            <td className="amount">
+              {yen(r.acquisitionCost)}
+              {r.guarantee !== null && <div>（{yen(r.guarantee)}）</div>}
+            </td>
+            <td className="amount">{cell(r.base)}</td>
+            <td style={{ textAlign: "center" }}>{r.method === "declining" ? "定率" : "定額"}</td>
+            <td style={{ textAlign: "center" }}>{r.usefulLife}年</td>
+            <td style={{ textAlign: "center" }}>{r.rate?.toFixed(3)}</td>
+            <td style={{ textAlign: "center" }}>{r.months !== null && `${r.months}/12`}</td>
+            <td className="amount">{cell(r.amount)}</td>
+            <td className="amount">{cell(r.closing)}</td>
+            <td>
+              {[
+                r.amount === null && !r.disposedOn ? "未計上" : "",
+                r.disposedOn ? `${ymdJa(r.disposedOn)} 除却・売却` : "",
+              ].join("")}
+            </td>
+          </tr>
+        ))}
+        <tr className="total-row">
+          <td colSpan={8}>計</td>
+          <td className="amount">{yen(rows.reduce((s, r) => s + (r.amount ?? 0), 0))}</td>
+          <td className="amount">{yen(rows.reduce((s, r) => s + (r.closing ?? 0), 0))}</td>
+          <td />
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
@@ -106,14 +162,21 @@ function PrintPage() {
   if (loading) return <div className="p-8 text-center text-gray-500">読み込み中…</div>;
   if (!data) return <div className="p-8 text-center text-gray-500">データがありません</div>;
 
-  const { fiscalYear, pnl, bs, monthly, businessProfile, closeStatus } = data;
+  const { fiscalYear, pnl, bs, monthly, depreciation, businessProfile, closeStatus } = data;
   const isBlue = businessProfile?.blueReturn ?? false;
   const ownerName = businessProfile?.ownerName ?? "";
   const tradeName = businessProfile?.tradeName ?? "";
   const invoiceNo = businessProfile?.invoiceNumber ?? "";
   const today = new Date().toLocaleDateString("ja-JP");
 
+  const isClosed = closeStatus?.status === "closed";
+  const lines = incomeStatementLines({
+    ...pnl,
+    blueReturnDeduction: isBlue ? pnl.blueReturnDeduction : null,
+  });
+
   const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const purchaseTotal = months.reduce((s, m) => s + (monthly[m]?.purchase ?? 0), 0);
 
   return (
     <>
@@ -147,6 +210,11 @@ function PrintPage() {
           <p className="text-base text-gray-600">
             {fiscalYear}年1月1日 〜 {fiscalYear}年12月31日
           </p>
+          {!isClosed && (
+            <p style={{ marginTop: "4px", fontWeight: "bold", color: "#b45309" }}>
+              下書き（決算を確定していません）
+            </p>
+          )}
           <div className="mt-4 inline-block text-left border border-gray-300 rounded px-6 py-3">
             <table style={{ width: "auto", borderCollapse: "separate", border: "none" }}>
               <tbody>
@@ -226,7 +294,7 @@ function PrintPage() {
                   </td>
                   <td style={{ border: "none", padding: "2px 0", fontSize: "10pt" }}>{today}</td>
                 </tr>
-                {closeStatus?.closedAt && (
+                {isClosed && closeStatus?.closedAt && (
                   <tr>
                     <td
                       style={{
@@ -264,77 +332,24 @@ function PrintPage() {
           <table>
             <thead>
               <tr>
+                <th style={{ width: "40px" }}>欄</th>
                 <th style={{ width: "80px" }}>科目コード</th>
-                <th>科目名</th>
+                <th>科目</th>
                 <th style={{ width: "130px" }}>金額（円）</th>
               </tr>
             </thead>
             <tbody>
-              {/* 収入 */}
-              <PlSection
-                title="収入金額"
-                rows={pnl.revenue}
-                totalLabel="収入合計"
-                total={pnl.revenueTotal}
-              />
-
-              {/* 売上原価 */}
-              {pnl.cogs.length > 0 && (
-                <PlSection
-                  title="売上原価"
-                  rows={pnl.cogs}
-                  totalLabel="原価合計"
-                  total={pnl.cogsTotal}
-                />
-              )}
-
-              {/* 売上総利益 */}
-              <tr style={{ background: "#e0f2fe", fontWeight: "bold" }}>
-                <td colSpan={2} style={{ textAlign: "right" }}>
-                  売上総利益
-                </td>
-                <td className="amount">{yen(pnl.grossProfit)}</td>
-              </tr>
-
-              {/* 経費 */}
-              <tr>
-                <td
-                  colSpan={3}
-                  style={{ background: "#dbe4ff", fontWeight: "bold", padding: "4px 6px" }}
-                >
-                  【経費（必要経費）】
-                </td>
-              </tr>
-              {pnl.expenses.map((a) => (
-                <tr key={a.key}>
-                  <td style={{ textAlign: "center", fontSize: "9pt" }}>{a.code}</td>
-                  <td>
-                    {a.name}
-                    {(a.businessRate ?? 100) < 100 && (
-                      <span style={{ fontSize: "8pt", color: "#666", marginLeft: "6px" }}>
-                        （按分{a.businessRate}%）
-                      </span>
-                    )}
-                  </td>
-                  <td className="amount">{yen(a.deductible ?? a.total)}</td>
-                </tr>
+              {lines.map((line, i) => (
+                <PlLine key={i} line={line} />
               ))}
-              <tr className="total-row">
-                <td colSpan={2} style={{ textAlign: "right" }}>
-                  経費合計（必要経費）
-                </td>
-                <td className="amount">{yen(pnl.expenseDeductible)}</td>
-              </tr>
-
-              {/* 事業所得 */}
-              <tr style={{ background: "#dcfce7", fontWeight: "bold", fontSize: "11pt" }}>
-                <td colSpan={2} style={{ textAlign: "right" }}>
-                  事業所得（課税所得）
-                </td>
-                <td className="amount">{yen(pnl.netIncome)}</td>
-              </tr>
             </tbody>
           </table>
+          {isBlue && (
+            <p style={{ marginTop: "4px", fontSize: "8pt", color: "#666" }}>
+              欄の番号は、令和7年分の青色申告決算書（一般用）のものです。青色申告特別控除額は、控除・確定申告のページで変えられます（65
+              万円は、期限内に e-Tax で申告するなどの条件があります）。
+            </p>
+          )}
         </div>
 
         {/* ─────────────────── 月別収支表 ─────────────────── */}
@@ -347,6 +362,7 @@ function PrintPage() {
               <tr>
                 <th>月</th>
                 <th>収入（円）</th>
+                <th>仕入（円）</th>
                 <th>売上原価（円）</th>
                 <th>経費（円）</th>
                 <th>差引利益（円）</th>
@@ -354,12 +370,13 @@ function PrintPage() {
             </thead>
             <tbody>
               {months.map((m) => {
-                const d = monthly[m] ?? { revenue: 0, cogs: 0, expense: 0 };
+                const d = monthly[m] ?? { revenue: 0, cogs: 0, purchase: 0, expense: 0 };
                 const profit = d.revenue - d.cogs - d.expense;
                 return (
                   <tr key={m}>
                     <td style={{ textAlign: "center" }}>{m}月</td>
                     <td className="amount">{d.revenue !== 0 ? yen(d.revenue) : ""}</td>
+                    <td className="amount">{d.purchase !== 0 ? yen(d.purchase) : ""}</td>
                     <td className="amount">{d.cogs !== 0 ? yen(d.cogs) : ""}</td>
                     <td className="amount">{d.expense !== 0 ? yen(d.expense) : ""}</td>
                     <td className="amount" style={{ fontWeight: profit !== 0 ? "bold" : "normal" }}>
@@ -371,15 +388,24 @@ function PrintPage() {
               <tr className="total-row">
                 <td style={{ textAlign: "center" }}>合計</td>
                 <td className="amount">{yen(pnl.revenueTotal)}</td>
+                <td className="amount">{yen(purchaseTotal)}</td>
                 <td className="amount">{yen(pnl.cogsTotal)}</td>
-                <td className="amount">{yen(pnl.expenseTotal)}</td>
-                <td className="amount">
-                  {yen(pnl.revenueTotal - pnl.cogsTotal - pnl.expenseDeductible)}
-                </td>
+                <td className="amount">{yen(pnl.expenseDeductible)}</td>
+                <td className="amount">{yen(pnl.netIncome)}</td>
               </tr>
             </tbody>
           </table>
         </div>
+
+        {/* ─────────────────── 減価償却費の計算 ─────────────────── */}
+        {depreciation.length > 0 && (
+          <div className="doc-section">
+            <h2 className="text-lg font-bold border-b-2 border-gray-800 mb-3 pb-1">
+              減価償却費の計算
+            </h2>
+            <DepreciationTable rows={depreciation} />
+          </div>
+        )}
 
         {/* ─────────────────── 貸借対照表（青色申告のみ） ─────────────────── */}
         {isBlue && bs.sheet && (
@@ -387,7 +413,14 @@ function PrintPage() {
             <h2 className="text-lg font-bold border-b-2 border-gray-800 mb-3 pb-1">
               貸借対照表（{fiscalYear}年12月31日現在）
             </h2>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "16px",
+                alignItems: "start",
+              }}
+            >
               <BsSide
                 title="資産の部"
                 fiscalYear={fiscalYear}

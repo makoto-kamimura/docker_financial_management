@@ -1,6 +1,7 @@
 import type { TenantDbClient } from "@/lib/server/tenant-db";
 import type { BudgetScope } from "@prisma/client";
 import { conflict } from "@/lib/server/api-error";
+import { assertYearOpen, closedThroughYear } from "@/lib/accounting/closing-lock";
 
 // 確定済みの月の予算は書き換えさせない（予実対比の基準として固定するため）。
 // 予算を書き込むルート（登録・変更・削除・カレンダーの登録・配分の反映）から呼ぶ。
@@ -51,13 +52,16 @@ export async function confirmedBudgetMonths(
 // 実績を書く経路（明細の登録・削除・科目の変更・振替やチャージの紐付け・仕訳の連動・債権債務の計上・
 // 減価償却・棚卸）から呼ぶ。明細は科目を付けるとそのまま実績になるため、確定済みの月の明細は変えられない
 // （CSV・自動取得の取り込みでは、確定済みの月の行を飛ばす）。
+// 決算を確定した年度（とそれより前の年度）の月も、同じところで同じように止める（lib/accounting/closing-lock.ts）。
 
 export const ACTUALS_LOCKED_MESSAGE =
   "この月の実績は確定済みのため変更できません。変更するには、実績管理の「実績の確定」で確定を解除してください";
 
-/** 実績確定済みの periodId（渡したもののうち） */
-export async function confirmedActualsPeriodIds(
-  db: Pick<TenantDbClient, "actualsConfirmation">,
+type ActualsLockDb = Pick<TenantDbClient, "actualsConfirmation" | "fiscalYear" | "period">;
+
+/** 変えられない月の periodId（渡したもののうち）。実績を確定済みの月と、決算を確定した年度までの月 */
+export async function lockedActualsPeriodIds(
+  db: ActualsLockDb,
   periodIds: number[],
 ): Promise<Set<number>> {
   const ids = [...new Set(periodIds)];
@@ -66,25 +70,49 @@ export async function confirmedActualsPeriodIds(
     where: { periodId: { in: ids } },
     select: { periodId: true },
   });
-  return new Set(rows.map((r) => r.periodId));
+  const locked = new Set(rows.map((r) => r.periodId));
+  const closed = await closedThroughYear(db);
+  if (closed !== null) {
+    const periods = await db.period.findMany({
+      where: { id: { in: ids }, fiscalYear: { lte: closed } },
+      select: { id: true },
+    });
+    for (const p of periods) locked.add(p.id);
+  }
+  return locked;
 }
 
-/** どれか 1 つでも実績確定済みの月なら 409 を throw する */
+/** 変えられる月だけに絞る条件（明細の period に付ける）。候補を探すときに使う */
+export async function editableActualsPeriod(db: Pick<TenantDbClient, "fiscalYear">) {
+  const closed = await closedThroughYear(db);
+  return {
+    actualsConfirmation: { is: null },
+    ...(closed === null ? {} : { fiscalYear: { gt: closed } }),
+  };
+}
+
+/** どれか 1 つでも、決算を確定した年度の月か、実績を確定済みの月なら 409 を throw する */
 export async function assertActualsPeriodsEditable(
-  db: Pick<TenantDbClient, "actualsConfirmation">,
+  db: ActualsLockDb,
   periodIds: number[],
 ): Promise<void> {
-  if ((await confirmedActualsPeriodIds(db, periodIds)).size > 0) {
-    throw conflict(ACTUALS_LOCKED_MESSAGE);
-  }
+  if ((await lockedActualsPeriodIds(db, periodIds)).size === 0) return;
+  const oldest = await db.period.findFirst({
+    where: { id: { in: periodIds } },
+    orderBy: { fiscalYear: "asc" },
+    select: { fiscalYear: true },
+  });
+  if (oldest) await assertYearOpen(db, oldest.fiscalYear);
+  throw conflict(ACTUALS_LOCKED_MESSAGE);
 }
 
-/** 日付（その年・月）の実績が確定済みなら 409 を throw する。会計期間がまだ無ければ何もしない */
+/** 日付の年度の決算か、その月の実績が確定済みなら 409 を throw する */
 export async function assertActualsDateEditable(
-  db: Pick<TenantDbClient, "period">,
+  db: Pick<TenantDbClient, "period" | "fiscalYear">,
   tenantId: number,
   date: Date,
 ): Promise<void> {
+  await assertYearOpen(db, date.getFullYear());
   const period = await db.period.findUnique({
     where: {
       tenantId_fiscalYear_month: {

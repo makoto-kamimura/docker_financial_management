@@ -8,6 +8,7 @@ import { actualRows } from "@/lib/ledger/actuals";
 import { actualWhere, scopedAmount, SCOPE_SELECT } from "@/lib/ledger/scope";
 import { loanBalanceAt, LOAN_INCLUDE } from "@/lib/assets/loan-balance";
 import { loadPlAdjustments } from "@/lib/accounting/book-postings-data";
+import { parseStoredInputs } from "@/lib/tax/inputs";
 import type { TenantDbClient } from "@/lib/server/tenant-db";
 
 /** 下書きに使う科目。通勤手当（H-1017）は非課税なので給与に入れない */
@@ -38,6 +39,24 @@ export const TAX_LEDGER_CODES = {
 
 /** 青色申告特別控除（e-Tax などの要件を満たす場合の 65 万円） */
 export const BLUE_RETURN_DEDUCTION = 650_000;
+
+/**
+ * 決算書に載せる青色申告特別控除の上限。控除・確定申告のページで入れた額、無ければ青色申告なら 65 万円
+ * （第一表の下書きと同じ額になるようにする。引ける額は appliedBlueReturnDeduction）
+ */
+export async function loadBlueReturnDeduction(
+  db: TenantDbClient,
+  tenantId: number,
+  year: number,
+  blueReturn: boolean,
+): Promise<number> {
+  const stored = await db.taxReturnInput.findUnique({
+    where: { tenantId_taxYear: { tenantId, taxYear: year } },
+    select: { inputs: true },
+  });
+  const input = parseStoredInputs(stored?.inputs, year).blueReturnDeduction;
+  return input ?? (blueReturn ? BLUE_RETURN_DEDUCTION : 0);
+}
 
 /** 月ごとの額（添字 1〜12。0 は使わない） */
 type Months = number[];
@@ -199,6 +218,7 @@ export async function loadTaxLedger(
     selfMedication: total("selfMedication"),
     furusato: total("furusato"),
     businessIncome: business?.total ?? null,
+    businessRevenue: business?.revenue ?? null,
     blueReturnDeduction: opts.sole ? (blueReturn?.blueReturn ? BLUE_RETURN_DEDUCTION : 0) : null,
     housingBalance,
     sideIncome: total("sideIncome"),
@@ -215,7 +235,7 @@ export async function loadTaxLedger(
 }
 
 /**
- * 事業の利益（収入 − 原価 − 経費の事業の分）。決算書（closing/statements）と同じ集計
+ * 事業の収入と利益（収入 − 原価 − 経費の事業の分）。決算書（closing/statements）と同じ集計
  * （売掛金・買掛金の発生と棚卸高を含む）に、
  * 入力月以降は事業の予算（scope=BUSINESS）を合わせる
  */
@@ -268,15 +288,21 @@ async function loadBusinessIncome(
     book.addBudget(key, b.period.month, Number(b.amount));
   }
   let total = 0;
+  let revenue = 0;
   let planned = 0;
   for (const key of book.keys()) {
     const s = signs.get(key) ?? 0;
     if (s === 0) continue;
     const m = book.merge(key, fromMonth);
     total += s * m.total;
+    if (s > 0) revenue += m.total;
     planned += s * m.planned;
   }
-  return { total: Math.round(total), planned: Math.round(planned) };
+  return {
+    total: Math.round(total),
+    revenue: Math.round(revenue),
+    planned: Math.round(planned),
+  };
 }
 
 /** 住宅ローンの 12/31 時点の残高の合計。住宅ローンが無ければ null */

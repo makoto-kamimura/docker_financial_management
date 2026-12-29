@@ -9,6 +9,7 @@ import { loanFundingTransfers } from "@/lib/assets/loan-funding";
 import { PERSONAL_ASSET_CATEGORIES } from "@/lib/assets/personal-asset";
 import { recordValuation, ruleOfRow } from "@/lib/assets/personal-asset-valuation";
 import { businessOwnedWhere, ScopeQuery } from "@/lib/ledger/scope";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 // この借入で買った資産（任意）。その場で作るか、ローンの無い既存の資産にひも付ける
 const LoanAssetSchema = z.discriminatedUnion("mode", [
@@ -105,7 +106,7 @@ export const POST = withApi({
       if (target.loanId !== null) throw badRequest("この資産には、すでに借入がひも付いています");
     }
 
-    const loan = await db.$transaction(async (tx) => {
+    const loan = await withClosedBooksKept(db, tenantId, async (tx) => {
       const created = await tx.loan.create({
         data: {
           tenantId,

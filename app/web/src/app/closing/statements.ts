@@ -1,5 +1,7 @@
 // 決算書（GET /api/closing/statements）の形。決算の画面と、印刷の画面 2 つで使う。
 
+import type { DepreciationRow } from "@/lib/accounting/depreciation-schedule";
+
 export type AccountRow = {
   /** 行の識別子。帳簿の中だけの科目（期首商品棚卸高など）は accountId を持たない */
   key: string;
@@ -46,7 +48,11 @@ export type Statements = {
     expenseTotal: number;
     expenseDeductible: number;
     netIncome: number;
+    /** 所得から引く青色申告特別控除（青色申告の個人事業主だけ） */
+    blueReturnDeduction: number | null;
   };
+  /** 減価償却費の計算（個人事業主モードだけ） */
+  depreciation: DepreciationRow[];
   bs: {
     assets: AccountRow[];
     assetTotal: number;
@@ -59,7 +65,8 @@ export type Statements = {
   };
   ratios: Ratios;
   trialBalance: AccountRow[];
-  monthly: Record<string, { revenue: number; cogs: number; expense: number }>;
+  /** purchase は、原価のうち期首・期末の棚卸高を除いた分 */
+  monthly: Record<string, { revenue: number; cogs: number; purchase: number; expense: number }>;
   businessProfile: {
     tradeName: string | null;
     ownerName: string;

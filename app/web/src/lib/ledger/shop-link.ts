@@ -8,7 +8,7 @@
 import type { Prisma } from "@prisma/client";
 import { badRequest, conflict, notFound } from "@/lib/server/api-error";
 import type { TenantDbClient } from "@/lib/server/tenant-db";
-import { assertActualsPeriodsEditable } from "@/lib/budget/budget-lock";
+import { assertActualsPeriodsEditable, editableActualsPeriod } from "@/lib/budget/budget-lock";
 import { toYmd } from "@/lib/ledger/actuals-coverage";
 import { classifyByRules, normalizeKeyword } from "@/lib/ledger/banktxn-import";
 import { NOT_BUSINESS, ruleBusiness, type BusinessSetting } from "@/lib/ledger/business-use";
@@ -241,7 +241,7 @@ export async function autoLinkShopCharges(
       flow: { lt: 0 },
       date: range,
       ...UNPAIRED,
-      period: { actualsConfirmation: { is: null } },
+      period: await editableActualsPeriod(db),
     },
     select: LINK_ENTRY_SELECT,
   });

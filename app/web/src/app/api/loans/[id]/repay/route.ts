@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { invalidateCache } from "@/lib/server/redis";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const RepaySchema = z.object({
   repaidOn: z.string().min(1),
@@ -22,7 +23,7 @@ export const POST = withApi({
     const { principal, interest } = body;
     const newRemaining = Number(loan.remainingAmount) - principal;
 
-    const repayment = await db.$transaction(async (tx) => {
+    const repayment = await withClosedBooksKept(db, user.tenantId, async (tx) => {
       const r = await tx.loanRepayment.create({
         data: {
           loanId: id,

@@ -348,7 +348,7 @@ function ResultCard({
           ✅ {result.inserted.toLocaleString()} 件を登録しました
           {result.skipped > 0 && `（${result.skipped.toLocaleString()} 件は取り込み済み）`}
           {result.locked > 0 &&
-            `（${result.locked.toLocaleString()} 件は実績を確定済みの月のため飛ばしました）`}
+            `（${result.locked.toLocaleString()} 件は実績か決算を確定済みの月のため飛ばしました）`}
           {result.offset > 0 &&
             `（${result.offset.toLocaleString()} 組を振替・チャージにしました）`}
         </p>

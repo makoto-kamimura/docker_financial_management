@@ -48,7 +48,7 @@ import {
   TermList,
 } from "../components/ui";
 import { displayName } from "../shared/display-name";
-import { ENTRY_HELP, LEARNING_RULE_TERMS, textFor } from "../shared/help-texts";
+import { CLOSING_HELP, ENTRY_HELP, LEARNING_RULE_TERMS, textFor } from "../shared/help-texts";
 import { buildFinancialMatrix, type MatrixCell } from "../shared/financial-matrix";
 import { CATEGORY_LABEL, categoryRank } from "../shared/labels";
 import { fmtDate, fmtDateTime, MONTHS, yen, yenAbs } from "../format";
@@ -163,13 +163,16 @@ export function EntryScreen({
     years: number[];
     data: FinancialRecordRow[];
     confirmedMonths: number[];
+    yearClosed: boolean;
   }>({
     year: now.getFullYear(),
     years: [],
     confirmedMonths: [],
+    yearClosed: false,
     data: [],
   }); // 実績を確定済みの月（web 版の一覧の鍵の印と同じ）
-  const locked = matrix.confirmedMonths.includes(month);
+  const isLocked = (m: number) => matrix.yearClosed || matrix.confirmedMonths.includes(m);
+  const locked = isLocked(month);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -402,14 +405,16 @@ export function EntryScreen({
               <Pills
                 options={MONTHS.map((m) => ({
                   value: m,
-                  label: matrix.confirmedMonths.includes(m) ? `🔒${m}月` : `${m}月`,
+                  label: isLocked(m) ? `🔒${m}月` : `${m}月`,
                 }))}
                 value={month}
                 onChange={setMonth}
               />
               {locked && (
                 <Notice tone="info">
-                  {`🔒 ${month}月の実績は確定済みです。${ENTRY_HELP.actualsLocked}`}
+                  {matrix.yearClosed
+                    ? `🔒 ${CLOSING_HELP.closed(matrix.year)}`
+                    : `🔒 ${month}月の実績は確定済みです。${ENTRY_HELP.actualsLocked}`}
                 </Notice>
               )}
               {error && <Notice tone="error">{error}</Notice>}

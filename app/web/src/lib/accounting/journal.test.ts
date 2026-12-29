@@ -76,11 +76,21 @@ describe("signedActualAmountFromSpend（明細に科目を付けたときの実�
   });
 });
 
-function fakeDb(periodId = 42, { actualsConfirmed = false } = {}) {
+function fakeDb(
+  periodId = 42,
+  { actualsConfirmed = false, closedYear = null as number | null } = {},
+) {
   const createMany = vi.fn().mockResolvedValue({ count: 0 });
   const upsert = vi.fn().mockResolvedValue({ id: periodId });
   const db = {
-    period: { upsert },
+    period: {
+      upsert,
+      findFirst: vi.fn().mockResolvedValue({ fiscalYear: 2026 }),
+      findMany: vi.fn().mockResolvedValue(closedYear === null ? [] : [{ id: periodId }]),
+    },
+    fiscalYear: {
+      findFirst: vi.fn().mockResolvedValue(closedYear === null ? null : { year: closedYear }),
+    },
     financialRecord: { createMany },
     actualsConfirmation: {
       findMany: vi.fn().mockResolvedValue(actualsConfirmed ? [{ periodId }] : []),
@@ -120,6 +130,21 @@ describe("syncJournalToFinancialRecords (D-5c)", () => {
 
     await syncJournalToFinancialRecords(db, 7, 99, new Date("2026-07-01"), details);
 
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it("決算を確定した年度の月には同期せず、取り消し方を書いた 409 を投げる", async () => {
+    const { db, createMany } = fakeDb(42, { closedYear: 2026 });
+    const details: JournalDetailForSync[] = [
+      { accountId: 1, category: "EXPENSE", side: "debit", amount: 3000 },
+    ];
+
+    await expect(
+      syncJournalToFinancialRecords(db, 7, 99, new Date("2026-07-01"), details),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("2026年の決算を確定しているため"),
+    });
     expect(createMany).not.toHaveBeenCalled();
   });
 

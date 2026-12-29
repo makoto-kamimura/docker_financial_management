@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { notFound } from "@/lib/server/api-error";
 import { zDate } from "@/lib/common/zod-helpers";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const UpdateSchema = z.object({
   supplierName: z.string().min(1).optional(),
@@ -32,18 +33,20 @@ export const PUT = withApi({
     const existing = await db.payable.findUnique({ where: { id, tenantId: user.tenantId } });
     if (!existing) throw notFound();
 
-    const record = await db.payable.update({
-      where: { id },
-      data: {
-        ...(body.supplierName !== undefined && { supplierName: body.supplierName }),
-        ...(body.description !== undefined && { description: body.description }),
-        ...(body.amount !== undefined && { amount: body.amount }),
-        ...(body.taxAmount !== undefined && { taxAmount: body.taxAmount }),
-        ...(body.issueDate !== undefined && { issueDate: body.issueDate }),
-        ...(body.dueDate !== undefined && { dueDate: body.dueDate }),
-        ...(body.note !== undefined && { note: body.note }),
-      },
-    });
+    const record = await withClosedBooksKept(db, user.tenantId, (tx) =>
+      tx.payable.update({
+        where: { id },
+        data: {
+          ...(body.supplierName !== undefined && { supplierName: body.supplierName }),
+          ...(body.description !== undefined && { description: body.description }),
+          ...(body.amount !== undefined && { amount: body.amount }),
+          ...(body.taxAmount !== undefined && { taxAmount: body.taxAmount }),
+          ...(body.issueDate !== undefined && { issueDate: body.issueDate }),
+          ...(body.dueDate !== undefined && { dueDate: body.dueDate }),
+          ...(body.note !== undefined && { note: body.note }),
+        },
+      }),
+    );
     return NextResponse.json({ data: record });
   },
 });
@@ -55,7 +58,7 @@ export const DELETE = withApi({
     const existing = await db.payable.findUnique({ where: { id, tenantId: user.tenantId } });
     if (!existing) throw notFound();
 
-    await db.payable.delete({ where: { id } });
+    await withClosedBooksKept(db, user.tenantId, (tx) => tx.payable.delete({ where: { id } }));
     return NextResponse.json({ ok: true });
   },
 });

@@ -34,6 +34,13 @@ export type DepreciationResult = {
   months: number;
   /** その年の末の帳簿価額 */
   closing: number;
+  // 決算書の「減価償却費の計算」に書く、計算の途中の値
+  /** 償却の基礎になる金額（定額法は取得価額、定率法は期首の未償却残高か改定取得価額） */
+  base: number;
+  /** 償却率か改定償却率（× 1000） */
+  rate: number;
+  /** 償却保証額（定率法だけ） */
+  guarantee: number | null;
 };
 
 /** 備忘価額。帳簿価額はこの額まで残す */
@@ -85,15 +92,26 @@ export function depreciationForYear(
   let closing = cost;
   /** 定率法で償却保証額を下回った年の期首の残高 */
   let revisedBase: number | null = null;
-  let result: DepreciationResult = { amount: 0, months: 0, closing };
+  const guarantee =
+    asset.method === "declining" && rate.guarantee !== null
+      ? mulDivFloor(cost, rate.guarantee, 100_000)
+      : null;
+  let result: DepreciationResult = {
+    amount: 0,
+    months: 0,
+    closing,
+    base: cost,
+    rate: 0,
+    guarantee,
+  };
 
   for (let y = firstYear; y <= year; y++) {
     const opening = closing;
     const months = y === firstYear ? 12 - asset.acquiredOn.getUTCMonth() : 12;
-    let amount: number;
-    if (asset.method === "straight") {
-      amount = mulDivFloor(cost, rate.straight * months, 1000 * 12);
-    } else {
+    // 償却の基礎になる金額と、償却率（改定償却率）
+    let base = cost;
+    let applied = rate.straight;
+    if (asset.method === "declining") {
       const { revised, guarantee } = rate;
       // 保証額との比較は、月割りにする前の 1 年分の額で行う
       if (
@@ -104,15 +122,18 @@ export function depreciationForYear(
       ) {
         revisedBase = opening;
       }
-      amount =
-        revisedBase !== null
-          ? mulDivFloor(revisedBase, revised! * months, 1000 * 12)
-          : mulDivFloor(opening, rate.declining * months, 1000 * 12);
+      base = revisedBase ?? opening;
+      applied = revisedBase !== null ? revised! : rate.declining;
     }
-    amount = Math.min(amount, Math.max(opening - MEMORANDUM_VALUE, 0));
+    const amount = Math.min(
+      mulDivFloor(base, applied * months, 1000 * 12),
+      Math.max(opening - MEMORANDUM_VALUE, 0),
+    );
     closing = opening - amount;
-    result = { amount, months, closing };
-    if (closing <= MEMORANDUM_VALUE && y < year) return { amount: 0, months: 12, closing };
+    result = { amount, months, closing, base, rate: applied, guarantee };
+    if (closing <= MEMORANDUM_VALUE && y < year) {
+      return { ...result, amount: 0, months: 12, base: revisedBase ?? cost };
+    }
   }
   return result;
 }

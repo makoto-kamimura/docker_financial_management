@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { zDate } from "@/lib/common/zod-helpers";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 // D-3: 請求書から自動生成された売掛金（invoiceId あり）は、金額・得意先名等を Invoice 側が正とする
 const INVOICE_MIRRORED_FIELDS = [
@@ -52,19 +53,21 @@ export const PUT = withApi({
       }
     }
 
-    const record = await db.receivable.update({
-      where: { id },
-      data: {
-        ...(body.customerName !== undefined && { customerName: body.customerName }),
-        ...(body.description !== undefined && { description: body.description }),
-        ...(body.amount !== undefined && { amount: body.amount }),
-        ...(body.taxAmount !== undefined && { taxAmount: body.taxAmount }),
-        ...(body.issueDate !== undefined && { issueDate: body.issueDate }),
-        ...(body.dueDate !== undefined && { dueDate: body.dueDate }),
-        ...(body.invoiceNumber !== undefined && { invoiceNumber: body.invoiceNumber }),
-        ...(body.note !== undefined && { note: body.note }),
-      },
-    });
+    const record = await withClosedBooksKept(db, user.tenantId, (tx) =>
+      tx.receivable.update({
+        where: { id },
+        data: {
+          ...(body.customerName !== undefined && { customerName: body.customerName }),
+          ...(body.description !== undefined && { description: body.description }),
+          ...(body.amount !== undefined && { amount: body.amount }),
+          ...(body.taxAmount !== undefined && { taxAmount: body.taxAmount }),
+          ...(body.issueDate !== undefined && { issueDate: body.issueDate }),
+          ...(body.dueDate !== undefined && { dueDate: body.dueDate }),
+          ...(body.invoiceNumber !== undefined && { invoiceNumber: body.invoiceNumber }),
+          ...(body.note !== undefined && { note: body.note }),
+        },
+      }),
+    );
     return NextResponse.json({ data: record });
   },
 });
@@ -76,7 +79,7 @@ export const DELETE = withApi({
     const existing = await db.receivable.findUnique({ where: { id, tenantId: user.tenantId } });
     if (!existing) throw notFound();
 
-    await db.receivable.delete({ where: { id } });
+    await withClosedBooksKept(db, user.tenantId, (tx) => tx.receivable.delete({ where: { id } }));
     return NextResponse.json({ ok: true });
   },
 });

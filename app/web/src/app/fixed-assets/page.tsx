@@ -9,6 +9,8 @@ import { useFiscalYear } from "@/lib/client/use-fiscal-year";
 import { useViewMode } from "@/lib/client/use-view-mode";
 import { LEDGER_HELP } from "@/lib/shared/help-texts";
 import { MAX_USEFUL_LIFE, MIN_USEFUL_LIFE } from "@/lib/accounting/depreciation-rates";
+import { Notice } from "@/components/ui";
+import { ensureOk } from "@/lib/client/ensure-ok";
 
 type Depreciation = { id: number; fiscalYear: number; amount: number | string };
 type FixedAsset = {
@@ -177,19 +179,17 @@ export default function FixedAssetsPage() {
   });
 
   const deprMut = useMutation({
-    mutationFn: async (id: number) => {
-      const res = await fetch(`/api/fixed-assets/${id}/depreciate?year=${deprYear}`, {
-        method: "POST",
-      });
-      if (res.ok) return;
-      const j = await res.json().catch(() => ({}));
-      throw new Error((j as { error?: string }).error ?? "償却の計上に失敗しました");
-    },
+    mutationFn: (id: number) =>
+      ensureOk(
+        fetch(`/api/fixed-assets/${id}/depreciate?year=${deprYear}`, { method: "POST" }),
+        "償却の計上に失敗しました",
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["fixed-assets"] }),
   });
 
   const delMut = useMutation({
-    mutationFn: (id: number) => fetch(`/api/fixed-assets/${id}`, { method: "DELETE" }),
+    mutationFn: (id: number) =>
+      ensureOk(fetch(`/api/fixed-assets/${id}`, { method: "DELETE" }), "削除に失敗しました"),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["fixed-assets"] }),
   });
 
@@ -212,10 +212,10 @@ export default function FixedAssetsPage() {
         <YearBadge />
         <span className="text-xs text-slate-400">を選択して各資産の「償却計上」を押す</span>
       </div>
-      {deprMut.error && (
-        <p role="alert" className="text-red-600 text-sm mb-4">
-          {deprMut.error.message}
-        </p>
+      {(deprMut.error ?? delMut.error) && (
+        <Notice tone="error" className="mb-4">
+          {(deprMut.error ?? delMut.error)?.message}
+        </Notice>
       )}
 
       {isLoading ? (

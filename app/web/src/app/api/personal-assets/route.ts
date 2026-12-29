@@ -17,6 +17,7 @@ import {
   valuationFields,
 } from "@/lib/assets/personal-asset-valuation";
 import { businessOwnedWhere, ScopeQuery } from "@/lib/ledger/scope";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const CreateSchema = z
   .object({
@@ -99,7 +100,7 @@ export const POST = withApi({
     });
 
     const parts = body.parts ?? [];
-    const asset = await db.$transaction(async (tx) => {
+    const asset = await withClosedBooksKept(db, tenantId, async (tx) => {
       const loan = debtData
         ? await tx.loan.create({ data: { tenantId, ...debtData, businessUse: body.businessUse } })
         : null;

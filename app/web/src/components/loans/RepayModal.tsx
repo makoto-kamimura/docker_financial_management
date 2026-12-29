@@ -28,7 +28,9 @@ export function RepayModal({
     repaidOn: new Date().toISOString().slice(0, 10),
   });
 
+  const [error, setError] = useState<string | null>(null);
   const repay = async () => {
+    setError(null);
     if (!payForm.loanId) return;
     const r = await fetch(`/api/loans/${payForm.loanId}/repay`, {
       method: "POST",
@@ -39,7 +41,12 @@ export function RepayModal({
         interest: Number(payForm.interest),
       }),
     });
-    if (r.ok) onSaved();
+    if (r.ok) {
+      onSaved();
+    } else {
+      const j = await r.json().catch(() => null);
+      setError(typeof j?.error === "string" ? j.error : "返済の登録に失敗しました");
+    }
   };
 
   return (
@@ -74,6 +81,11 @@ export function RepayModal({
           />
         </div>
       </div>
+      {error && (
+        <p role="alert" className="mt-3 text-xs text-red-600">
+          {error}
+        </p>
+      )}
       <div className="flex justify-end gap-2 mt-5">
         <button
           onClick={onClose}

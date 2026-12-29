@@ -4,6 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { zDate } from "@/lib/common/zod-helpers";
 import { badRequest } from "@/lib/server/api-error";
 import { DEPRECIATION_METHODS, depreciationUnsupportedReason } from "@/lib/accounting/depreciation";
+import { assertYearOpen } from "@/lib/accounting/closing-lock";
 
 const FixedAssetSchema = z.object({
   name: z.string().min(1),
@@ -34,6 +35,7 @@ export const POST = withApi({
   handler: async ({ user, db, body }) => {
     const reason = depreciationUnsupportedReason(body);
     if (reason) throw badRequest(reason);
+    await assertYearOpen(db, body.acquiredOn.getFullYear());
 
     const asset = await db.fixedAsset.create({
       data: {

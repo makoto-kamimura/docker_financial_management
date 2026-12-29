@@ -5,6 +5,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { conflict, notFound } from "@/lib/server/api-error";
 import { requireAccountByCode } from "@/lib/accounting/period";
 import { LINKED_ACCOUNT_TYPES } from "@/lib/shared/linked-account-type";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 // D-1: 銀行口座は /api/bank-accounts に一本化。本 API はカード・電子マネーを扱う
 const UpdateSchema = z.object({
@@ -38,11 +39,13 @@ export const PATCH = withApi({
       accountId = acct.id;
     }
 
-    const item = await db.linkedAccount.update({
-      where: { id },
-      data: { ...fields, ...(accountId !== undefined ? { accountId } : {}) },
-      include: { account: { select: { id: true, code: true, name: true } } },
-    });
+    const item = await withClosedBooksKept(db, tenantId, (tx) =>
+      tx.linkedAccount.update({
+        where: { id },
+        data: { ...fields, ...(accountId !== undefined ? { accountId } : {}) },
+        include: { account: { select: { id: true, code: true, name: true } } },
+      }),
+    );
     await audit("update", `linked_account:${id}`);
     return NextResponse.json({ data: item });
   },

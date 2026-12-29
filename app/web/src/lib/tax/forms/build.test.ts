@@ -21,6 +21,7 @@ const ledger = (over: Partial<TaxLedger> = {}): TaxLedger => ({
   selfMedication: 0,
   furusato: 0,
   businessIncome: null,
+  businessRevenue: null,
   blueReturnDeduction: null,
   housingBalance: null,
   sideIncome: 0,
@@ -105,6 +106,36 @@ describe("申告書の要否", () => {
 });
 
 describe("第一表の値", () => {
+  it("事業は、収入に売上、所得に青色申告特別控除を引いた後の額を出す", () => {
+    const rowsOf = (over: Partial<TaxLedger>) =>
+      Object.fromEntries(
+        doc(buildForms(context(ledger(over))), "return-1").pages[0].sections.map((s) => [
+          s.title,
+          (s.rows ?? []).filter((r) => /事業|青色/.test(r.label)).map((r) => [r.no, r.value]),
+        ]),
+      );
+    const profit = rowsOf({
+      businessRevenue: 5_000_000,
+      businessIncome: 2_000_000,
+      blueReturnDeduction: 650_000,
+    });
+    expect(profit["収入金額等"]).toEqual([[undefined, "5,000,000円"]]);
+    expect(profit["所得金額等"]).toEqual([["①", "1,350,000円"]]);
+    expect(profit["その他"]).toContainEqual([undefined, "650,000円"]);
+
+    // 控除は所得が上限。赤字は △
+    const loss = rowsOf({
+      businessRevenue: 100_000,
+      businessIncome: -300_000,
+      blueReturnDeduction: 650_000,
+    });
+    expect(loss["収入金額等"]).toEqual([[undefined, "100,000円"]]);
+    expect(loss["所得金額等"]).toEqual([["①", "△300,000円"]]);
+
+    // 事業の無い人には出さない
+    expect(rowsOf({})["収入金額等"]).toEqual([]);
+  });
+
   it("控除と税額は見込みと同じ。㊻ − ㊾ が還付（または 100 円未満を切り捨てた申告納税額）", () => {
     const c = context(ledger({ medical: 180_000 }));
     const docs = buildForms(c);

@@ -4,6 +4,7 @@ import type { LedgerKind } from "@prisma/client";
 import { withApi } from "@/lib/server/api-handler";
 import { actualRows } from "@/lib/ledger/actuals";
 import { actualWhere, scopedAmount, ScopeQuery } from "@/lib/ledger/scope";
+import { closedThroughYear } from "@/lib/accounting/closing-lock";
 
 // GET /api/financials/matrix?year=YYYY
 //   … 実績管理のテーブル表示モード（勘定科目 × 月）用。指定年度の実績を明細のまま返す。
@@ -89,7 +90,7 @@ export const GET = withApi({
       }),
     );
 
-    const [years, confirmed] = await Promise.all([
+    const [years, confirmed, closedYear] = await Promise.all([
       db.period.findMany({
         where: { tenantId },
         select: { fiscalYear: true },
@@ -101,6 +102,7 @@ export const GET = withApi({
         where: { tenantId, period: { fiscalYear: year } },
         select: { period: { select: { month: true } } },
       }),
+      closedThroughYear(db),
     ]);
 
     return NextResponse.json({
@@ -118,6 +120,8 @@ export const GET = withApi({
       })),
       years: years.map((y) => y.fiscalYear),
       confirmedMonths: confirmed.map((c) => c.period.month).sort((a, b) => a - b),
+      // 決算を確定した年度（とそれより前の年度）は、どの月も変えられない
+      yearClosed: closedYear !== null && year <= closedYear,
     });
   },
 });

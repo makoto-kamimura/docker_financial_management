@@ -4,6 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { postIssueRecord } from "@/lib/accounting/settlement";
 import { invalidateClosingCaches } from "@/lib/server/closing-cache";
+import { assertActualsDateEditable } from "@/lib/budget/budget-lock";
 
 const UpdateSchema = z.object({
   status: z.string().optional(),
@@ -42,6 +43,11 @@ export const PUT = withApi({
       throw badRequest(
         "この請求書は売掛金にリンクされています。入金消込（売掛金管理）から入金登録してください。",
       );
+    }
+
+    // 発行すると売掛金と実績ができるので、請求日の年度の決算か月の実績が確定済みなら止める
+    if (body.status === "issued" && !existing.receivable) {
+      await assertActualsDateEditable(db, tenantId, existing.issueDate);
     }
 
     const invoice = await db.$transaction(async (tx) => {

@@ -112,7 +112,7 @@ export function UnassignedEntries({
         (r.settled > 0 ? `、${r.settled} 件をカード代金の引き落としにし` : "") +
         `、${r.offsetPairs} 組を振替・チャージにしました。` +
         (r.lockedSkipped > 0
-          ? `（実績を確定済みの月の明細 ${r.lockedSkipped} 件はそのままです）`
+          ? `（実績か決算を確定済みの月の明細 ${r.lockedSkipped} 件はそのままです）`
           : "")
       );
     }).finally(() => setProcessing(false));
@@ -142,7 +142,7 @@ export function UnassignedEntries({
       });
       return (
         `${r.updated} 件の明細を事業利用にしました。` +
-        (r.locked > 0 ? `（実績を確定済みの月の ${r.locked} 件はそのままです）` : "")
+        (r.locked > 0 ? `（実績か決算を確定済みの月の ${r.locked} 件はそのままです）` : "")
       );
     });
   }

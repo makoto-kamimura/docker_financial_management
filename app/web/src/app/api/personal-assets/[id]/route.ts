@@ -23,6 +23,7 @@ import {
   valuationData,
   valuationFields,
 } from "@/lib/assets/personal-asset-valuation";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const UpdateSchema = z.object({
   name: z.string().min(1).optional(),
@@ -124,7 +125,7 @@ export const PATCH = withApi({
         manualMonthly,
       );
 
-    const asset = await db.$transaction(async (tx) => {
+    const asset = await withClosedBooksKept(db, tenantId, async (tx) => {
       let loanId: number | null | undefined;
       if (debtData) {
         if (existing.loanId) {

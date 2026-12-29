@@ -154,6 +154,7 @@ function familyTable(members: FamilyJudgement[]): FormTable {
 // ── 確定申告書 第一表 ──
 function returnForm1(ctx: FormContext): FormPage {
   const { estimate: e, year } = ctx;
+  const business = ctx.ledger.businessIncome !== null;
   const t = taxLines(e);
   const d = (...k: DeductionKey[]) => yenOrBlank(deduction(e, ...k).income);
   const sub = deduction(
@@ -181,21 +182,37 @@ function returnForm1(ctx: FormContext): FormPage {
       {
         title: "収入金額等",
         rows: [
-          { label: "給与", value: yenOrBlank(e.income.salary) },
-          ...(ctx.ledger.businessIncome !== null
+          ...(business
             ? [
                 {
-                  label: "事業（営業等）の所得",
-                  value: yen(e.income.business),
-                  note: "青色申告決算書から",
+                  label: "事業（営業等）",
+                  value: yen(ctx.ledger.businessRevenue ?? 0),
+                  note:
+                    e.values.businessIncome.source === "input"
+                      ? "帳簿の売上。事業の利益を手で入れているので、決算書の売上（収入）金額で確かめる"
+                      : "決算書の売上（収入）金額",
                 },
               ]
             : []),
+          { label: "給与", value: yenOrBlank(e.income.salary) },
         ],
       },
       {
         title: "所得金額等",
         rows: [
+          ...(business
+            ? [
+                {
+                  no: "①",
+                  label: "事業（営業等）",
+                  value: signedYen(e.income.business),
+                  note:
+                    e.income.blueReturnDeduction > 0
+                      ? `青色申告特別控除 ${yen(e.income.blueReturnDeduction)} を引いた後（決算書の所得金額）`
+                      : "決算書の所得金額",
+                },
+              ]
+            : []),
           {
             no: "⑥",
             label: "給与",
@@ -280,6 +297,20 @@ function returnForm1(ctx: FormContext): FormPage {
           { no: "53", label: "第３期分の税額（還付される税金）", value: yenOrBlank(t.refund) },
         ],
       },
+      ...(business && e.income.blueReturnDeduction > 0
+        ? [
+            {
+              title: "その他",
+              rows: [
+                {
+                  label: "青色申告特別控除額",
+                  value: yen(e.income.blueReturnDeduction),
+                  note: "決算書の青色申告特別控除額",
+                },
+              ],
+            },
+          ]
+        : []),
     ],
   };
 }

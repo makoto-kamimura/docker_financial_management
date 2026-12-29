@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { badRequest } from "@/lib/server/api-error";
 import { invalidateClosingCaches } from "@/lib/server/closing-cache";
+import { assertReopenable } from "@/lib/accounting/closing-lock";
 
 const FinalizeSchema = z.object({
   fiscalYear: z.number().int(),
@@ -17,11 +18,16 @@ function calendarYearRange(year: number) {
 }
 
 // POST /api/closing/finalize … 決算確定（キャッシュ無効化、editor 以上）
+//   確定すると、その年度までの明細・仕訳・台帳は変えられなくなる（lib/accounting/closing-lock.ts）。
+//   先の年度を確定すると今の記録まで止まるので、まだ始まっていない年度は確定できない
 export const POST = withApi({
   role: "editor",
   schema: FinalizeSchema,
-  handler: async ({ user, db, body }) => {
+  handler: async ({ user, db, body, audit }) => {
     const { tenantId } = user;
+    if (body.fiscalYear > new Date().getFullYear()) {
+      throw badRequest(`${body.fiscalYear}年度はまだ始まっていないため、決算を確定できません`);
+    }
 
     const existing = await db.fiscalYear.findUnique({
       where: { tenantId_year: { tenantId, year: body.fiscalYear } },
@@ -47,17 +53,21 @@ export const POST = withApi({
         });
 
     await invalidateClosingCaches(tenantId, body.fiscalYear);
+    await audit("close_fiscal_year", `fiscal_year:${body.fiscalYear}`, {
+      after: { netIncome: body.netIncome },
+    });
 
     return NextResponse.json({ data: close });
   },
 });
 
-// DELETE /api/closing/finalize?year= … 決算締め解除（editor 以上）
+// DELETE /api/closing/finalize?year= … 決算確定の取り消し（editor 以上）。後の年度を確定していれば 409
 export const DELETE = withApi({
   role: "editor",
   querySchema: z.object({ year: z.coerce.number().int() }),
-  handler: async ({ user, db, query }) => {
+  handler: async ({ user, db, query, audit }) => {
     const { tenantId } = user;
+    await assertReopenable(db, query.year);
     const existing = await db.fiscalYear.findUnique({
       where: { tenantId_year: { tenantId, year: query.year } },
     });
@@ -71,6 +81,11 @@ export const DELETE = withApi({
         });
 
     await invalidateClosingCaches(tenantId, query.year);
+    if (existing?.status === "closed") {
+      await audit("reopen_fiscal_year", `fiscal_year:${query.year}`, {
+        before: { closedAt: existing.closedAt?.toISOString() ?? null },
+      });
+    }
 
     return NextResponse.json({ data: close });
   },

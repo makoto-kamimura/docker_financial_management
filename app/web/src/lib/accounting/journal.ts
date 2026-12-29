@@ -2,6 +2,7 @@ import type { TenantDbClient } from "@/lib/server/tenant-db";
 import type { AccountCategoryValue } from "@/lib/accounting/account-category";
 import { resolvePeriodForDate } from "@/lib/accounting/period";
 import { assertActualsDateEditable, assertActualsPeriodsEditable } from "@/lib/budget/budget-lock";
+import { assertYearOpen } from "@/lib/accounting/closing-lock";
 
 // 仕訳明細の共通 include（明細 + 科目、借方 → 貸方の順）。
 // journals / actuals（カレンダー入力）の各ルートで共用する。
@@ -95,7 +96,7 @@ export async function syncJournalToFinancialRecords(
   });
 }
 
-// 仕訳を作る前の確認: P/L 科目を含む仕訳で、取引日の月の実績が確定済みなら 409。
+// 仕訳を作る前の確認: 取引日の年度の決算が確定済みか、P/L 科目を含む仕訳で取引日の月の実績が確定済みなら 409。
 // syncJournalToFinancialRecords でも同じ判定をするが、仕訳を先に作ってから止めると
 // 実績に反映されない仕訳だけが残るため、仕訳を作るルートでは作成前にこれを呼ぶ。
 export async function assertJournalSyncAllowed(
@@ -104,6 +105,7 @@ export async function assertJournalSyncAllowed(
   transactionDate: Date,
   accountIds: number[],
 ): Promise<void> {
+  await assertYearOpen(db, transactionDate.getFullYear());
   const accounts = await db.account.findMany({
     where: { tenantId, id: { in: [...new Set(accountIds)] } },
     select: { category: true },

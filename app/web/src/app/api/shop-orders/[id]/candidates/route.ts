@@ -5,6 +5,7 @@ import { notFound } from "@/lib/server/api-error";
 import { UNPAIRED } from "@/lib/ledger/ledger-entries";
 import { rankCandidates } from "@/lib/ledger/shop-link-core";
 import { chargeYmd, LINK_ENTRY_SELECT, toLinkEntry } from "@/lib/ledger/shop-link";
+import { editableActualsPeriod } from "@/lib/budget/budget-lock";
 
 // GET /api/shop-orders/[id]/candidates?maxDayGap=&limit= … 明細分けの請求を手で紐付けるときの、明細の候補。
 //   請求日の前後 maxDayGap 日の、銀行・カードの出金の明細（振替・チャージ・ほかの請求の紐付け先・
@@ -46,7 +47,7 @@ export const GET = withApi({
         kind: { in: ["BANK", "CARD"] },
         flow: { lt: 0 },
         ...UNPAIRED,
-        period: { actualsConfirmation: { is: null } },
+        period: await editableActualsPeriod(db),
         date: {
           gte: new Date(at - (query.maxDayGap + 1) * DAY),
           lt: new Date(at + (query.maxDayGap + 2) * DAY),
