@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { FinancialRecord } from "@prisma/client";
 import { badRequest, notFound } from "@/lib/server/api-error";
-import { assertActualsPeriodsEditable, confirmedActualsPeriodIds } from "@/lib/budget/budget-lock";
+import { assertActualsPeriodsEditable, lockedActualsPeriodIds } from "@/lib/budget/budget-lock";
 import { normalizeKeyword, ruleSideOf } from "@/lib/ledger/banktxn-import";
 import { entryActualAmount, UNPAIRED } from "@/lib/ledger/ledger-entries";
 import type { TenantDb, TenantDbClient } from "@/lib/server/tenant-db";
@@ -121,7 +121,7 @@ export async function categorizeEntry(
         normalizeKeyword(s.description ?? "") === normalizedDesc &&
         ruleSideOf(Number(s.flow)) === side,
     );
-    const locked = await confirmedActualsPeriodIds(
+    const locked = await lockedActualsPeriodIds(
       tx,
       sameDesc.map((s) => s.periodId),
     );

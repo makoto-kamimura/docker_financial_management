@@ -1,5 +1,5 @@
 import type { TenantDbClient } from "@/lib/server/tenant-db";
-import { confirmedActualsPeriodIds } from "@/lib/budget/budget-lock";
+import { lockedActualsPeriodIds } from "@/lib/budget/budget-lock";
 import { applyAutoOffset } from "@/lib/ledger/auto-offset";
 import { entryActualAmount, loadRuleClassifier, UNPAIRED } from "@/lib/ledger/ledger-entries";
 import { loadSettlementLookup } from "@/lib/ledger/card-settlement";
@@ -52,7 +52,7 @@ export async function autoProcessEntries(
       },
     }),
   ]);
-  const locked = await confirmedActualsPeriodIds(
+  const locked = await lockedActualsPeriodIds(
     db,
     entries.map((e) => e.periodId),
   );

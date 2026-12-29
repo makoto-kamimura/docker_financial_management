@@ -11,6 +11,10 @@ import {
   buildBalanceSheet,
   type BalanceSheetRow,
 } from "@/lib/accounting/balance-sheet";
+import { CLOSING_STOCK, OPENING_STOCK } from "@/lib/accounting/book-postings";
+import { depreciationSchedule } from "@/lib/accounting/depreciation-schedule";
+import { appliedBlueReturnDeduction } from "@/lib/shared/tax-estimate";
+import { loadBlueReturnDeduction } from "@/lib/tax/ledger";
 
 // GET /api/closing/statements?year=&departmentId=&scope= … P/L・B/S・財務指標（Redis キャッシュ）
 //   scope=business（個人事業主モード）は、事業利用の明細と明細でない行（仕訳・減価償却など）を数える。
@@ -135,21 +139,32 @@ export const GET = withApi({
 
       const all = [...summaryMap.values()];
 
-      type MonthData = { revenue: number; cogs: number; expense: number };
+      // purchase は仕入（原価のうち、期首・期末の棚卸高を除いた分。決算書の月別の仕入金額）
+      type MonthData = { revenue: number; cogs: number; purchase: number; expense: number };
       const monthly: Record<number, MonthData> = {};
-      for (let m = 1; m <= 12; m++) monthly[m] = { revenue: 0, cogs: 0, expense: 0 };
+      for (let m = 1; m <= 12; m++) {
+        monthly[m] = { revenue: 0, cogs: 0, purchase: 0, expense: 0 };
+      }
 
       for (const r of records) {
         const m = r.period.month;
         const cat = r.account.category;
         const amount = scopedAmount(r, scope);
         if (cat === "REVENUE") monthly[m].revenue += amount;
-        if (cat === "COGS") monthly[m].cogs += amount;
+        if (cat === "COGS") {
+          monthly[m].cogs += amount;
+          monthly[m].purchase += amount;
+        }
         if (cat === "EXPENSE") monthly[m].expense += amount;
       }
       for (const { account, month, amount } of books?.adjustments ?? []) {
         if (account.category === "REVENUE") monthly[month].revenue += amount;
-        if (account.category === "COGS") monthly[month].cogs += amount;
+        if (account.category === "COGS") {
+          monthly[month].cogs += amount;
+          if (account.key !== OPENING_STOCK.key && account.key !== CLOSING_STOCK.key) {
+            monthly[month].purchase += amount;
+          }
+        }
         if (account.category === "EXPENSE") monthly[month].expense += amount;
       }
 
@@ -205,6 +220,14 @@ export const GET = withApi({
       });
 
       const businessProfile = await db.businessProfile.findUnique({ where: { tenantId } });
+      // 青色申告決算書だけ（収支内訳書・法人・部門別は null）
+      const blueReturnDeduction =
+        books && businessProfile?.blueReturn
+          ? appliedBlueReturnDeduction(
+              await loadBlueReturnDeduction(db, tenantId, fiscalYear, true),
+              netIncome,
+            )
+          : null;
 
       const currentAssets = assets.filter((a) => a.code < "1500").reduce((s, a) => s + a.total, 0);
       const currentLiabilities = liabilities
@@ -239,7 +262,9 @@ export const GET = withApi({
           expenseTotal,
           expenseDeductible,
           netIncome,
+          blueReturnDeduction,
         },
+        depreciation: books ? depreciationSchedule(books.assets, fiscalYear) : [],
         bs: {
           assets,
           assetTotal,

@@ -11,6 +11,9 @@ import { useActualsScope } from "@/lib/client/use-view-mode";
 import { withScope } from "@/lib/shared/business-use";
 import { BusinessBalanceSheet, ClosingNotices } from "./BusinessBalanceSheet";
 import type { AccountRow, Ratios, Statements } from "./statements";
+import { Notice } from "@/components/ui";
+import { ensureOk } from "@/lib/client/ensure-ok";
+import { CLOSING_HELP } from "@/lib/shared/help-texts";
 
 const yen = (v: number) => v.toLocaleString("ja-JP", { style: "currency", currency: "JPY" });
 // 利益・純資産が負のときは「−」の代わりに言葉を付ける（「損失 ￥1,234」「債務超過 ￥1,234」）
@@ -153,7 +156,7 @@ function PnlTab({ pnl, sysMode }: { pnl: Statements["pnl"]; sysMode: ViewMode })
           <p
             className={`font-bold text-lg ${pnl.netIncome >= 0 ? "text-emerald-800" : "text-red-700"}`}
           >
-            事業所得（課税所得）
+            事業所得（青色申告特別控除の前）
           </p>
           <p className="text-xs text-slate-500 mt-0.5">収入 − 原価 − 必要経費（事業利用按分後）</p>
         </div>
@@ -497,20 +500,32 @@ export default function ClosingPage() {
       fetch(withScope(`/api/closing/statements?year=${year}`, scope!)).then((r) => r.json()),
   });
 
+  // 実績の一覧の鍵の印も変わる
+  const refreshAfterClosing = () => {
+    qc.invalidateQueries({ queryKey: ["closing-statements"] });
+    qc.invalidateQueries({ queryKey: ["financials-matrix"] });
+  };
+
   const finalizeMut = useMutation({
     mutationFn: (payload: { fiscalYear: number; netIncome: number }) =>
-      fetch("/api/closing/finalize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }).then((r) => r.json()),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["closing-statements"] }),
+      ensureOk(
+        fetch("/api/closing/finalize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }),
+        "決算の確定に失敗しました",
+      ),
+    onSuccess: refreshAfterClosing,
   });
 
   const reopenMut = useMutation({
     mutationFn: (year: number) =>
-      fetch(`/api/closing/finalize?year=${year}`, { method: "DELETE" }).then((r) => r.json()),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["closing-statements"] }),
+      ensureOk(
+        fetch(`/api/closing/finalize?year=${year}`, { method: "DELETE" }),
+        "確定の取り消しに失敗しました",
+      ),
+    onSuccess: refreshAfterClosing,
   });
 
   const isClosed = data?.closeStatus?.status === "closed";
@@ -589,10 +604,17 @@ export default function ClosingPage() {
                 if (!data) return;
                 if (
                   !confirm(
-                    `${year}年度の決算を確定しますか？\n事業所得: ${yenNet(data.pnl.netIncome, "損失")}`,
+                    [
+                      `${year}年度の決算を確定しますか？`,
+                      `事業所得: ${yenNet(data.pnl.netIncome, "損失")}`,
+                      "",
+                      CLOSING_HELP.finalize(year),
+                      ...(year >= new Date().getFullYear() ? [CLOSING_HELP.notEnded(year)] : []),
+                    ].join("\n"),
                   )
                 )
                   return;
+                reopenMut.reset();
                 finalizeMut.mutate({ fiscalYear: year, netIncome: data.pnl.netIncome });
               }}
               disabled={finalizeMut.isPending || isLoading}
@@ -608,16 +630,28 @@ export default function ClosingPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm("決算を取り消して再開放しますか？")) reopenMut.mutate(year);
+                  if (!confirm(CLOSING_HELP.reopen(year))) return;
+                  finalizeMut.reset();
+                  reopenMut.mutate(year);
                 }}
-                className="text-xs text-slate-400 hover:text-slate-600"
+                disabled={reopenMut.isPending}
+                className="text-xs text-slate-500 hover:text-slate-700"
               >
-                再開放
+                確定を取り消す
               </button>
             </div>
           )}
         </div>
       </div>
+
+      {(finalizeMut.error ?? reopenMut.error) && (
+        <Notice tone="error" className="mb-4">
+          {(finalizeMut.error ?? reopenMut.error)?.message}
+        </Notice>
+      )}
+      {isClosed && (
+        <p className="mb-4 text-xs leading-relaxed text-slate-500">{CLOSING_HELP.closed(year)}</p>
+      )}
 
       {isLoading ? (
         <div className="card py-16 text-center text-slate-400">読み込み中…</div>

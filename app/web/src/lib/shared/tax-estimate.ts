@@ -137,6 +137,8 @@ export type TaxLedger = {
   furusato: number;
   /** 個人事業主モードの事業の利益（青色申告特別控除の前）。家計モードでは null */
   businessIncome: number | null;
+  /** 個人事業主モードの事業の収入（売上など）。家計モードでは null */
+  businessRevenue: number | null;
   /** 青色申告なら 65 万円、そうでなければ 0。家計モードでは null */
   blueReturnDeduction: number | null;
   /** 住宅ローンの年末残高の見込み。住宅ローンが無ければ null */
@@ -424,7 +426,10 @@ export type TaxEstimate = {
     salaryIncome: number;
     /** 所得金額調整控除 */
     salaryAdjustment: number;
+    /** 事業所得（青色申告特別控除を引いた後） */
     business: number;
+    /** 事業所得から引いた青色申告特別控除 */
+    blueReturnDeduction: number;
     other: number;
     total: number;
   };
@@ -487,6 +492,11 @@ export type TaxEstimate = {
   documents: DocumentItem[];
   notes: string[];
 };
+
+/** 実際に引ける青色申告特別控除（利益を超えない。赤字なら 0） */
+export function appliedBlueReturnDeduction(limit: number, income: number): number {
+  return Math.min(pos(limit), pos(income));
+}
 
 const floorTo = (n: number, unit: number) => Math.floor(n / unit) * unit;
 const pos = (n: number) => Math.max(0, n);
@@ -687,7 +697,7 @@ export function estimateTax(
   const salaryInc = pos(salaryIncome(rules, salary) - salaryAdjustment);
   // 事業所得は青色申告特別控除を引いた後。控除は利益を超えない
   const businessGross = values.businessIncome.value;
-  const blue = Math.min(pos(values.blueReturnDeduction.value), pos(businessGross));
+  const blue = appliedBlueReturnDeduction(values.blueReturnDeduction.value, businessGross);
   const business = businessGross - blue;
   const other = pos(inputs.otherIncome);
   const total = pos(salaryInc + business + other);
@@ -1133,6 +1143,7 @@ export function estimateTax(
       salaryIncome: salaryInc,
       salaryAdjustment,
       business,
+      blueReturnDeduction: blue,
       other,
       total,
     },

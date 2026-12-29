@@ -9,7 +9,7 @@ import { findChargePair, pairedCardTxnIds } from "@/lib/ledger/charge-pair";
 import { isChargeableType, SETTLEMENT_CARD_TYPE } from "@/lib/shared/linked-account-type";
 import { normalizeKeyword } from "@/lib/ledger/banktxn-import";
 import { invalidateCache } from "@/lib/server/redis";
-import { assertActualsPeriodsEditable, confirmedActualsPeriodIds } from "@/lib/budget/budget-lock";
+import { assertActualsPeriodsEditable, lockedActualsPeriodIds } from "@/lib/budget/budget-lock";
 import { PAIRED_CLEAR } from "@/lib/ledger/business-use";
 import { invalidateActualsCaches } from "@/lib/server/closing-cache";
 
@@ -119,7 +119,7 @@ export const PATCH = withApi({
       const sameDesc = normalizedDesc
         ? untagged.filter((s) => normalizeKeyword(s.description ?? "") === normalizedDesc)
         : [];
-      const locked = await confirmedActualsPeriodIds(
+      const locked = await lockedActualsPeriodIds(
         db,
         sameDesc.map((s) => s.periodId),
       );

@@ -4,6 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { ACCOUNT_CATEGORIES } from "@/lib/accounting/account-category";
 import { badRequest, conflict, notFound } from "@/lib/server/api-error";
 import { findAccountByCode } from "@/lib/accounting/period";
+import { closedBooksMessage, closedThroughYear } from "@/lib/accounting/closing-lock";
 
 const UpdateSchema = z.object({
   code: z.string().min(1).max(20).optional(),
@@ -28,6 +29,25 @@ export const PATCH = withApi({
     if (code && code !== before.code) {
       const dup = await findAccountByCode(db, tenantId, code);
       if (dup) throw conflict(`コード「${code}」は既に使用されています`);
+    }
+
+    // 区分を変えると、その科目を使った年の損益と貸借対照表が変わる
+    if (fields.category && fields.category !== before.category) {
+      const closed = await closedThroughYear(db);
+      const used =
+        closed !== null &&
+        ((await db.financialRecord.findFirst({
+          where: { accountId: id, period: { fiscalYear: { lte: closed } } },
+          select: { id: true },
+        })) ??
+          (await db.journalEntry.findFirst({
+            where: {
+              transactionDate: { lt: new Date(closed + 1, 0, 1) },
+              details: { some: { accountId: id } },
+            },
+            select: { id: true },
+          })));
+      if (used) throw conflict(closedBooksMessage(closed));
     }
 
     let parentId: number | null | undefined;

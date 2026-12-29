@@ -270,7 +270,7 @@ export function ClosingScreen({ viewMode }: Props) {
                 />
                 <View style={[s.highlight, pnl.netIncome >= 0 ? s.income : s.loss]}>
                   <View>
-                    <Text style={s.highlightLabel}>事業所得（課税所得）</Text>
+                    <Text style={s.highlightLabel}>事業所得（青色申告特別控除の前）</Text>
                     <Text style={s.muted}>収入 − 原価 − 必要経費（事業利用按分後）</Text>
                   </View>
                   <Text

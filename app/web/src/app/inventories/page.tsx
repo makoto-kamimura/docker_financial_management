@@ -8,6 +8,8 @@ import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
 import { useViewMode } from "@/lib/client/use-view-mode";
 import { LEDGER_HELP } from "@/lib/shared/help-texts";
+import { Notice } from "@/components/ui";
+import { ensureOk } from "@/lib/client/ensure-ok";
 
 type InventoryItem = {
   itemName: string;
@@ -264,12 +266,16 @@ export default function InventoriesPage() {
 
   const closeMut = useMutation({
     mutationFn: (id: number) =>
-      fetch(`/api/inventories/${id}/close`, { method: "POST" }).then((r) => r.json()),
+      ensureOk(
+        fetch(`/api/inventories/${id}/close`, { method: "POST" }),
+        "棚卸の確定に失敗しました",
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["inventories"] }),
   });
 
   const delMut = useMutation({
-    mutationFn: (id: number) => fetch(`/api/inventories/${id}`, { method: "DELETE" }),
+    mutationFn: (id: number) =>
+      ensureOk(fetch(`/api/inventories/${id}`, { method: "DELETE" }), "削除に失敗しました"),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["inventories"] }),
   });
 
@@ -286,6 +292,12 @@ export default function InventoriesPage() {
       </div>
 
       {viewMode === "sole" && <InfoNote>{LEDGER_HELP.inventory}</InfoNote>}
+
+      {(closeMut.error ?? delMut.error) && (
+        <Notice tone="error" className="mb-4">
+          {(closeMut.error ?? delMut.error)?.message}
+        </Notice>
+      )}
 
       <div className="flex items-center gap-3 mb-4">
         <YearBadge />

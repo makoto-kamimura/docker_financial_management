@@ -14,6 +14,8 @@ import {
 import { YearBadge } from "@/components/YearBadge";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
 import { useChanged } from "@/lib/client/use-changed";
+import { Notice } from "@/components/ui";
+import { ensureOk, errorText } from "@/lib/client/ensure-ok";
 
 // ── 型定義 ─────────────────────────────────────────────────────────────
 type Account = {
@@ -460,6 +462,7 @@ function ManualJournalsPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/accounts")
@@ -501,7 +504,12 @@ function ManualJournalsPage() {
   async function deleteEntry(id: number) {
     if (!confirm("この仕訳を削除しますか？")) return;
     setDeleting(id);
-    await fetch(`/api/journals/${id}`, { method: "DELETE" });
+    setDeleteError(null);
+    try {
+      await ensureOk(fetch(`/api/journals/${id}`, { method: "DELETE" }), "削除に失敗しました");
+    } catch (e) {
+      setDeleteError(errorText(e, "削除に失敗しました"));
+    }
     await load();
     setDeleting(null);
   }
@@ -517,6 +525,12 @@ function ManualJournalsPage() {
           ＋ 新規仕訳
         </button>
       </div>
+
+      {deleteError && (
+        <Notice tone="error" className="mb-4" onClose={() => setDeleteError(null)}>
+          {deleteError}
+        </Notice>
+      )}
 
       {/* フィルタ */}
       <div className="flex items-center gap-3 mb-4">

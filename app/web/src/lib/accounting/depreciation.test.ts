@@ -37,8 +37,12 @@ describe("定額法", () => {
       acquisitionCost: 480_000,
       usefulLife: 4,
     });
-    expect(depreciationForYear(pc, 2025)).toEqual({ amount: 60_000, months: 6, closing: 420_000 });
-    expect(depreciationForYear(pc, 2026)).toEqual({
+    expect(depreciationForYear(pc, 2025)).toMatchObject({
+      amount: 60_000,
+      months: 6,
+      closing: 420_000,
+    });
+    expect(depreciationForYear(pc, 2026)).toMatchObject({
       amount: 120_000,
       months: 12,
       closing: 300_000,

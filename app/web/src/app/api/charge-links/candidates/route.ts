@@ -4,6 +4,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { notFound } from "@/lib/server/api-error";
 import { DEFAULT_CHARGE_DAY_GAP, rankChargeCandidates } from "@/lib/ledger/charge-link";
 import { CARD, cardSpend } from "@/lib/ledger/ledger-entries";
+import { editableActualsPeriod } from "@/lib/budget/budget-lock";
 
 // GET /api/charge-links/candidates?targetAccountId=&amount=&date=&maxDayGap=&limit=
 //
@@ -46,7 +47,7 @@ export const GET = withApi({
         cardAccountId: target.id,
         date: dateRange,
         // 対にすると科目が外れて実績から抜けるので、実績を確定済みの月の明細は出さない
-        period: { actualsConfirmation: { is: null } },
+        period: await editableActualsPeriod(db),
         chargeGroupId: null,
         chargeToCardId: null,
         shopCharge: { is: null },

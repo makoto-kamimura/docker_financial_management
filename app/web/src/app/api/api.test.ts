@@ -71,6 +71,8 @@ vi.mock("@/lib/server/prisma", () => ({
     },
     fiscalYear: {
       findUnique: vi.fn().mockResolvedValue(null),
+      // 決算を確定した年度（無し）
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     $transaction: vi.fn().mockImplementation(async (ops: unknown[]) => {
       return Promise.all(ops.map((op) => (typeof op === "function" ? op() : op)));

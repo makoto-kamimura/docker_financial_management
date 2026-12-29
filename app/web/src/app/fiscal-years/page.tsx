@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { useChanged } from "@/lib/client/use-changed";
+import { Notice } from "@/components/ui";
+import { ensureOk, errorText } from "@/lib/client/ensure-ok";
 
 type Tenant = { id: number; name: string; type: string };
 type FiscalYr = {
@@ -20,6 +22,7 @@ export default function FiscalYearsPage() {
   const [fiscalYears, setFY] = useState<FiscalYr[]>([]);
   const [selectedTenant, setST] = useState<number | "">("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     tenantId: "",
@@ -73,11 +76,19 @@ export default function FiscalYearsPage() {
 
   const toggleStatus = async (fy: FiscalYr) => {
     const newStatus = fy.status === "open" ? "closed" : "open";
-    await fetch(`/api/fiscal-years/${fy.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus }),
-    });
+    setError(null);
+    try {
+      await ensureOk(
+        fetch(`/api/fiscal-years/${fy.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus }),
+        }),
+        "状態の変更に失敗しました",
+      );
+    } catch (e) {
+      setError(errorText(e, "状態の変更に失敗しました"));
+    }
     loadAll();
   };
 
@@ -107,6 +118,12 @@ export default function FiscalYearsPage() {
           ))}
         </select>
       </div>
+
+      {error && (
+        <Notice tone="error" className="mb-4" onClose={() => setError(null)}>
+          {error}
+        </Notice>
+      )}
 
       {loading ? (
         <p className="text-slate-400">読み込み中…</p>

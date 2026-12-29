@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { badRequest } from "@/lib/server/api-error";
-import { confirmedActualsPeriodIds } from "@/lib/budget/budget-lock";
+import { lockedActualsPeriodIds } from "@/lib/budget/budget-lock";
 import { UNPAIRED } from "@/lib/ledger/ledger-entries";
 import { BusinessInput, loadApportionmentRates, resolveBusiness } from "@/lib/ledger/business-use";
 import { invalidateActualsCaches } from "@/lib/server/closing-cache";
@@ -45,7 +45,7 @@ export const PATCH = withApi({
       },
       select: { id: true, accountId: true, periodId: true },
     });
-    const locked = await confirmedActualsPeriodIds(
+    const locked = await lockedActualsPeriodIds(
       db,
       rows.map((r) => r.periodId),
     );

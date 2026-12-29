@@ -7,7 +7,7 @@ import { Modal } from "@/components/Modal";
 import { EmptyState, LoadingSpinner } from "@/components/StateViews";
 import { AccountMonthMatrix, type MatrixCell } from "@/components/AccountMonthMatrix";
 import { useFiscalYear } from "@/lib/client/use-fiscal-year";
-import { ENTRY_HELP } from "@/lib/shared/help-texts";
+import { CLOSING_HELP, ENTRY_HELP } from "@/lib/shared/help-texts";
 import { displayName, type ViewMode } from "@/lib/shared/display-name";
 import { buildFinancialMatrix, type MatrixRecord } from "@/lib/shared/financial-matrix";
 import { categoryRank } from "@/lib/shared/labels";
@@ -35,7 +35,11 @@ type MatrixResponse = {
   years: number[];
   /** 実績を確定済みの月 */
   confirmedMonths: number[];
+  /** 決算を確定した年度までの年か（どの月も変えられない） */
+  yearClosed: boolean;
 };
+
+const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 // セル内訳モーダルに出す「どこから入った実績か」のラベル
 const SOURCE_LABEL: Record<RecordSource["kind"], string> = {
@@ -146,8 +150,14 @@ export function ActualsMatrixTab({
         rows={matrixRows.map((r) => accounts?.find((a) => a.code === r.account.code) ?? r.account)}
         allAccounts={accounts ?? []}
         getCell={entryCell}
-        lockedMonths={new Set(matrixData?.confirmedMonths ?? [])}
-        lockedTitle={(m) => `${m}月の実績は確定済みです。${ENTRY_HELP.actualsLocked}`}
+        lockedMonths={
+          new Set(matrixData?.yearClosed ? ALL_MONTHS : (matrixData?.confirmedMonths ?? []))
+        }
+        lockedTitle={(m) =>
+          matrixData?.yearClosed
+            ? CLOSING_HELP.closed(matrixCurrentYear)
+            : `${m}月の実績は確定済みです。${ENTRY_HELP.actualsLocked}`
+        }
       />
 
       {cellDetail && (

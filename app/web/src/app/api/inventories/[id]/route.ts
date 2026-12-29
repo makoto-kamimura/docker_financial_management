@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApi } from "@/lib/server/api-handler";
 import { notFound } from "@/lib/server/api-error";
+import { assertYearOpen } from "@/lib/accounting/closing-lock";
 
 // GET /api/inventories/[id] … 棚卸 1 件の取得
 export const GET = withApi({
@@ -22,6 +23,7 @@ export const DELETE = withApi({
     const existing = await db.inventory.findUnique({ where: { id, tenantId: user.tenantId } });
     if (!existing) throw notFound();
 
+    await assertYearOpen(db, existing.inventoryDate.getFullYear());
     await db.inventory.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   },

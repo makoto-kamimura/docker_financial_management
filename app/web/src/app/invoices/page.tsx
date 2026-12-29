@@ -128,7 +128,9 @@ export default function InvoicesPage() {
 
   const del = async (id: number) => {
     if (!confirm("削除しますか？")) return;
-    await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+    setError(null);
+    const r = await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+    if (!r.ok) await showError(r);
     load();
   };
 

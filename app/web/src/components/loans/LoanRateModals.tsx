@@ -207,7 +207,9 @@ export function PendingPaymentModal({
     };
   });
 
+  const [error, setError] = useState<string | null>(null);
   const savePendingMonthly = async () => {
+    setError(null);
     const { loanId, changeId, monthlyPayment } = pendingForm;
     if (!loanId || !changeId || !monthlyPayment) return;
     const r = await fetch(`/api/loans/${loanId}/interest-rates/${changeId}`, {
@@ -215,7 +217,12 @@ export function PendingPaymentModal({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ monthlyPayment: Number(monthlyPayment) }),
     });
-    if (r.ok) onSaved();
+    if (r.ok) {
+      onSaved();
+    } else {
+      const j = await r.json().catch(() => null);
+      setError(typeof j?.error === "string" ? j.error : "返済額の保存に失敗しました");
+    }
   };
 
   return (
@@ -268,6 +275,11 @@ export function PendingPaymentModal({
           onChange={(e) => setPendingForm((f) => ({ ...f, monthlyPayment: e.target.value }))}
           className="mt-2 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
         />
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-xs text-red-600">
+          {error}
+        </p>
       )}
       <div className="flex justify-end gap-2 mt-5">
         <button

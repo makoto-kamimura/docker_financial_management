@@ -5,6 +5,7 @@ import { badRequest, notFound } from "@/lib/server/api-error";
 import { findAccountByCode } from "@/lib/accounting/period";
 import { invalidateCache } from "@/lib/server/redis";
 import { LOAN_INCLUDE, loanBalanceAt } from "@/lib/assets/loan-balance";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const UpdateSchema = z.object({
   lenderName: z.string().min(1).optional(),
@@ -67,7 +68,7 @@ export const PATCH = withApi({
       }
     }
 
-    const loan = await db.$transaction(async (tx) => {
+    const loan = await withClosedBooksKept(db, tenantId, async (tx) => {
       if (body.assetId !== undefined) {
         // 今ひも付いている資産を外してから、選んだ資産にひも付ける
         await tx.personalAsset.updateMany({

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { TenantDbClient } from "@/lib/server/tenant-db";
-import { confirmedActualsPeriodIds } from "@/lib/budget/budget-lock";
+import { lockedActualsPeriodIds } from "@/lib/budget/budget-lock";
 import { CHARGEABLE_TYPES, isChargeableType } from "@/lib/shared/linked-account-type";
 import { PAIRED_CLEAR } from "@/lib/ledger/business-use";
 
@@ -205,7 +205,7 @@ export async function applyAutoOffset(
       cardAccount: { select: { type: true, name: true, institution: true } },
     },
   });
-  const locked = await confirmedActualsPeriodIds(
+  const locked = await lockedActualsPeriodIds(
     db,
     rows.map((r) => r.periodId),
   );

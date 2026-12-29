@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { notFound } from "@/lib/server/api-error";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const UpdateSchema = z.object({
   name: z.string().min(1).optional(),
@@ -30,16 +31,18 @@ export const PUT = withApi({
     const existing = await db.fixedAsset.findUnique({ where: { id, tenantId: user.tenantId } });
     if (!existing) throw notFound();
 
-    const asset = await db.fixedAsset.update({
-      where: { id },
-      data: {
-        ...(body.name !== undefined && { name: body.name }),
-        ...(body.category !== undefined && { category: body.category }),
-        ...(body.disposedOn !== undefined && {
-          disposedOn: body.disposedOn ? new Date(body.disposedOn) : null,
-        }),
-      },
-    });
+    const asset = await withClosedBooksKept(db, user.tenantId, (tx) =>
+      tx.fixedAsset.update({
+        where: { id },
+        data: {
+          ...(body.name !== undefined && { name: body.name }),
+          ...(body.category !== undefined && { category: body.category }),
+          ...(body.disposedOn !== undefined && {
+            disposedOn: body.disposedOn ? new Date(body.disposedOn) : null,
+          }),
+        },
+      }),
+    );
     return NextResponse.json({ data: asset });
   },
 });
@@ -51,7 +54,7 @@ export const DELETE = withApi({
     const existing = await db.fixedAsset.findUnique({ where: { id, tenantId: user.tenantId } });
     if (!existing) throw notFound();
 
-    await db.fixedAsset.delete({ where: { id } });
+    await withClosedBooksKept(db, user.tenantId, (tx) => tx.fixedAsset.delete({ where: { id } }));
     return NextResponse.json({ ok: true });
   },
 });

@@ -12,6 +12,8 @@ import { useViewMode } from "@/lib/client/use-view-mode";
 import { BillPayModal } from "./BillPayModal";
 import { BILL_KINDS, type Bill, type BillKind } from "./kinds";
 import { NewBillModal } from "./NewBillModal";
+import { Notice } from "@/components/ui";
+import { ensureOk } from "@/lib/client/ensure-ok";
 
 const yen = (v: number | string) =>
   Number(v).toLocaleString("ja-JP", { style: "currency", currency: "JPY" });
@@ -45,7 +47,8 @@ export function BillsPage({ kind }: { kind: BillKind }) {
   });
 
   const delMut = useMutation({
-    mutationFn: (id: number) => fetch(`/api/${k.path}/${id}`, { method: "DELETE" }),
+    mutationFn: (id: number) =>
+      ensureOk(fetch(`/api/${k.path}/${id}`, { method: "DELETE" }), "削除に失敗しました"),
     onSuccess: () => qc.invalidateQueries({ queryKey: [k.path] }),
   });
 
@@ -68,6 +71,12 @@ export function BillsPage({ kind }: { kind: BillKind }) {
       </div>
 
       {viewMode === "sole" && <InfoNote>{k.soleHelp}</InfoNote>}
+
+      {delMut.error && (
+        <Notice tone="error" className="mb-4">
+          {delMut.error.message}
+        </Notice>
+      )}
 
       {/* サマリカード */}
       <div className="grid grid-cols-3 gap-4 mb-6">

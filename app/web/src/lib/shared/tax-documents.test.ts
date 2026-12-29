@@ -21,6 +21,7 @@ const ledger = (over: Partial<TaxLedger> = {}): TaxLedger => ({
   selfMedication: 0,
   furusato: 30_000,
   businessIncome: 1_000_000,
+  businessRevenue: 1_000_000,
   blueReturnDeduction: 650_000,
   housingBalance: 30_000_000,
   sideIncome: 0,

@@ -5,6 +5,7 @@ import { withApi } from "@/lib/server/api-handler";
 import { notFound, conflict } from "@/lib/server/api-error";
 import { requireAccountByCode } from "@/lib/accounting/period";
 import { invalidateCache } from "@/lib/server/redis";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const UpdateSchema = z.object({
   name: z.string().min(1).optional(),
@@ -40,16 +41,18 @@ export const PATCH = withApi({
       accountId = acct.id;
     }
 
-    const account = await db.bankAccount.update({
-      where: { id },
-      data: {
-        ...fields,
-        ...(accountId !== undefined ? { accountId } : {}),
-        // 差額を保存したら（0 円でも）確かめ済みにする
-        ...(fields.balanceAdjustment !== undefined ? { balanceCheckedAt: new Date() } : {}),
-      },
-      include: { account: { select: { id: true, code: true, name: true, category: true } } },
-    });
+    const account = await withClosedBooksKept(db, tenantId, (tx) =>
+      tx.bankAccount.update({
+        where: { id },
+        data: {
+          ...fields,
+          ...(accountId !== undefined ? { accountId } : {}),
+          // 差額を保存したら（0 円でも）確かめ済みにする
+          ...(fields.balanceAdjustment !== undefined ? { balanceCheckedAt: new Date() } : {}),
+        },
+        include: { account: { select: { id: true, code: true, name: true, category: true } } },
+      }),
+    );
     await audit("update", `bank_account:${id}`);
     await invalidateCache(`assets:summary:${tenantId}:*`);
     return NextResponse.json({ data: account });
@@ -77,7 +80,8 @@ export const DELETE = withApi({
       );
     }
 
-    await db.bankAccount.delete({ where: { id } });
+    // 事業用の口座は、明細が無くても残高の差額が帳簿の期首に入っている
+    await withClosedBooksKept(db, tenantId, (tx) => tx.bankAccount.delete({ where: { id } }));
     await audit("delete", `bank_account:${id}`);
     await invalidateCache(`assets:summary:${tenantId}:*`);
     return new NextResponse(null, { status: 204 });

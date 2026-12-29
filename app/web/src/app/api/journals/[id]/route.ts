@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { withApi } from "@/lib/server/api-handler";
 import { notFound } from "@/lib/server/api-error";
 import { invalidateClosingCaches } from "@/lib/server/closing-cache";
+import { assertYearOpen } from "@/lib/accounting/closing-lock";
 import {
   deleteFinancialRecordsForJournalEntry,
   JOURNAL_DETAILS_INCLUDE,
@@ -26,6 +27,7 @@ export const DELETE = withApi({
   handler: async ({ user, db, id }) => {
     const entry = await db.journalEntry.findUnique({ where: { id, tenantId: user.tenantId } });
     if (!entry) throw notFound();
+    await assertYearOpen(db, entry.transactionDate.getFullYear());
 
     // D-5a: 同期済み FinancialRecord 行を先に削除してから仕訳を削除する（孤立行を防ぐ）
     await db.$transaction(async (tx) => {

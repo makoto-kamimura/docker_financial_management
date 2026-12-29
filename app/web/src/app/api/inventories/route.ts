@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { zDate } from "@/lib/common/zod-helpers";
+import { assertYearOpen } from "@/lib/accounting/closing-lock";
 
 const InventorySchema = z.object({
   name: z.string().min(1),
@@ -48,6 +49,7 @@ export const POST = withApi({
   role: "editor",
   schema: InventorySchema,
   handler: async ({ user, db, body }) => {
+    await assertYearOpen(db, body.inventoryDate.getFullYear());
     const items = (body.items ?? []).map((i) => ({
       itemName: i.itemName,
       itemType: i.itemType,

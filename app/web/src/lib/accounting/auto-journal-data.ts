@@ -22,7 +22,12 @@ import {
 } from "@/lib/accounting/auto-journal";
 import { ACCUMULATED_DEPRECIATION_ACCOUNT_CODE } from "@/lib/accounting/business-accounts";
 import { bookNotices, type SettledBill } from "@/lib/accounting/book-notices";
-import type { BillDirection, CarriedBalance, PlAdjustment } from "@/lib/accounting/book-postings";
+import type {
+  BillDirection,
+  BookFixedAsset,
+  CarriedBalance,
+  PlAdjustment,
+} from "@/lib/accounting/book-postings";
 import { loadBookPostings } from "@/lib/accounting/book-postings-data";
 import { isIssueOrStockJournal, SYSTEM_JOURNAL } from "@/lib/accounting/system-journals";
 import { businessPortion } from "@/lib/shared/business-use";
@@ -110,6 +115,8 @@ export type BusinessBooks = {
   adjustments: PlAdjustment[];
   /** 決算の前に確かめてほしいこと */
   notices: string[];
+  /** 固定資産の台帳（決算書の「減価償却費の計算」） */
+  assets: BookFixedAsset[];
 };
 
 export async function loadAutoBook(
@@ -393,5 +400,6 @@ export async function loadBusinessBooks(
     book,
     adjustments: ledgers.adjustments,
     notices: bookNotices({ ...ledgers, year, entries, bookedDepreciation: depreciationIn(book) }),
+    assets: ledgers.assets,
   };
 }

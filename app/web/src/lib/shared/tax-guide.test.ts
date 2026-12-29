@@ -14,6 +14,7 @@ const ledger: TaxLedger = {
   selfMedication: 0,
   furusato: 30_000,
   businessIncome: null,
+  businessRevenue: null,
   blueReturnDeduction: null,
   housingBalance: null,
   sideIncome: 0,

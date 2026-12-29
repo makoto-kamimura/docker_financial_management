@@ -111,6 +111,7 @@ function taxOfYear(year: number, rulesYear = year) {
     medical: 0,
     selfMedication: 0,
     furusato: 0,
+    businessRevenue: 0,
     businessIncome: null,
     blueReturnDeduction: null,
     housingBalance: null,

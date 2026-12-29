@@ -6,9 +6,10 @@ import { resolveTransferTarget } from "@/lib/ledger/card-transfer";
 import { loadSettlementLookup } from "@/lib/ledger/card-settlement";
 import type { AccountCategoryValue } from "@/lib/accounting/account-category";
 import { signedActualAmountFromSpend } from "@/lib/accounting/journal";
-import { resolvePeriod } from "@/lib/accounting/period";
-import { ACTUALS_LOCKED_MESSAGE, confirmedActualsPeriodIds } from "@/lib/budget/budget-lock";
-import { conflict, notFound } from "@/lib/server/api-error";
+import { resolvePeriod, resolvePeriodForDate } from "@/lib/accounting/period";
+import { assertActualsPeriodsEditable, lockedActualsPeriodIds } from "@/lib/budget/budget-lock";
+import { closedThroughYear } from "@/lib/accounting/closing-lock";
+import { notFound } from "@/lib/server/api-error";
 import { applyAutoOffset } from "@/lib/ledger/auto-offset";
 import {
   NOT_BUSINESS,
@@ -256,7 +257,7 @@ const targetColumns = (t: EntryTarget) =>
 const ymKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}`;
 
 /**
- * 日付の一覧に対応する期間を用意し、年月 → 期間 id と、実績を確定済みの年月を返す。
+ * 日付の一覧に対応する期間を用意し、年月 → 期間 id と、変えられない年月（実績か決算を確定済み）を返す。
  * 明細の行は必ず取引日の年月の期間を持つ。
  */
 export async function resolveEntryPeriods(db: TenantDbClient, tenantId: number, dates: Date[]) {
@@ -267,7 +268,7 @@ export async function resolveEntryPeriods(db: TenantDbClient, tenantId: number, 
     const period = await resolvePeriod(db, tenantId, d.getFullYear(), d.getMonth() + 1);
     periodIds.set(key, period.id);
   }
-  const confirmed = await confirmedActualsPeriodIds(db, [...periodIds.values()]);
+  const confirmed = await lockedActualsPeriodIds(db, [...periodIds.values()]);
   return {
     periodIdOf: (d: Date) => periodIds.get(ymKey(d))!,
     isLocked: (d: Date) => confirmed.has(periodIds.get(ymKey(d))!),
@@ -406,14 +407,18 @@ export async function planExternalEntries(
           },
           select: { id: true, fiscalYear: true, month: true },
         });
-  const confirmed = await confirmedActualsPeriodIds(
+  const confirmed = await lockedActualsPeriodIds(
     db,
     periods.map((p) => p.id),
   );
   const lockedMonths = new Set(
     periods.filter((p) => confirmed.has(p.id)).map((p) => `${p.fiscalYear}-${p.month}`),
   );
-  const open = dated.filter((r) => !lockedMonths.has(ymKey(r.at)));
+  // 決算を確定した年度の月は、期間がまだ無くても入れられない
+  const closed = await closedThroughYear(db);
+  const open = dated.filter(
+    (r) => !lockedMonths.has(ymKey(r.at)) && (closed === null || r.at.getFullYear() > closed),
+  );
 
   const account =
     target.kind === "BANK"
@@ -583,7 +588,7 @@ export async function entryCategory(
 
 /**
  * 明細を 1 行登録する（画面からの登録・振替の作成など）。
- * 取引日の年月の期間を用意し、実績を確定済みの月なら 409 を返す（確定した実績を変えないため）。
+ * 取引日の年月の期間を用意し、実績か決算を確定済みなら 409 を返す（確定した実績を変えないため）。
  */
 export async function createEntry(
   db: TenantDbClient,
@@ -591,9 +596,9 @@ export async function createEntry(
   target: EntryTarget,
   entry: NewEntry,
 ) {
-  const periods = await resolveEntryPeriods(db, tenantId, [entry.date]);
-  if (periods.isLocked(entry.date)) throw conflict(ACTUALS_LOCKED_MESSAGE);
+  const period = await resolvePeriodForDate(db, tenantId, entry.date);
+  await assertActualsPeriodsEditable(db, [period.id]);
   return db.financialRecord.create({
-    data: entryCreateData(tenantId, target, periods.periodIdOf(entry.date), entry),
+    data: entryCreateData(tenantId, target, period.id, entry),
   });
 }

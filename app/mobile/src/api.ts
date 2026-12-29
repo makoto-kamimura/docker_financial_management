@@ -365,12 +365,15 @@ export async function fetchFinancialMatrix(year?: number): Promise<{
   data: FinancialRecordRow[];
   /** 実績を確定済みの月 */
   confirmedMonths: number[];
+  /** 決算を確定した年度までの年か（どの月も変えられない） */
+  yearClosed: boolean;
 }> {
   const json = await request<{
     year: number;
     years?: number[];
     data?: FinancialRecordRow[];
     confirmedMonths?: number[];
+    yearClosed?: boolean;
   }>(
     scoped(year ? `/financials/matrix?year=${year}` : "/financials/matrix"),
     "実績の取得に失敗しました",
@@ -380,6 +383,7 @@ export async function fetchFinancialMatrix(year?: number): Promise<{
     years: json.years ?? [],
     data: (json.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) })),
     confirmedMonths: json.confirmedMonths ?? [],
+    yearClosed: json.yearClosed ?? false,
   };
 }
 

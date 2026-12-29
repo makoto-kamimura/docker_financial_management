@@ -72,7 +72,9 @@ export function LoanAddModal({
     assetId: "",
   });
 
+  const [error, setError] = useState<string | null>(null);
   const saveLoan = async () => {
+    setError(null);
     // 資産の取得価格の既定は借入額、評価額の既定は取得価格、取得日の既定は借入日
     const cost = newAsset.acquisitionCost
       ? Number(newAsset.acquisitionCost)
@@ -105,7 +107,12 @@ export function LoanAddModal({
         asset,
       }),
     });
-    if (r.ok) onSaved();
+    if (r.ok) {
+      onSaved();
+    } else {
+      const j = await r.json().catch(() => null);
+      setError(typeof j?.error === "string" ? j.error : "借入の登録に失敗しました");
+    }
   };
 
   return (
@@ -319,6 +326,11 @@ export function LoanAddModal({
           onChange={(v) => setNewLoan((f) => ({ ...f, businessUse: v }))}
         />
       </div>
+      {error && (
+        <p role="alert" className="mt-3 text-xs text-red-600">
+          {error}
+        </p>
+      )}
       <div className="flex justify-end gap-2 mt-5">
         <button
           onClick={onClose}
@@ -387,7 +399,9 @@ export function LoanEditModal({
     businessUse: loan.businessUse ?? false,
   }));
 
+  const [error, setError] = useState<string | null>(null);
   const saveEdit = async () => {
+    setError(null);
     if (!editForm.loanId) return;
     const r = await fetch(`/api/loans/${editForm.loanId}`, {
       method: "PATCH",
@@ -408,7 +422,12 @@ export function LoanEditModal({
         businessUse: editForm.businessUse,
       }),
     });
-    if (r.ok) onSaved();
+    if (r.ok) {
+      onSaved();
+    } else {
+      const j = await r.json().catch(() => null);
+      setError(typeof j?.error === "string" ? j.error : "借入条件の保存に失敗しました");
+    }
   };
 
   return (
@@ -533,6 +552,11 @@ export function LoanEditModal({
           onChange={(v) => setEditForm((f) => ({ ...f, businessUse: v }))}
         />
       </div>
+      {error && (
+        <p role="alert" className="mt-3 text-xs text-red-600">
+          {error}
+        </p>
+      )}
       <div className="flex justify-end gap-2 mt-5">
         <button
           onClick={onClose}

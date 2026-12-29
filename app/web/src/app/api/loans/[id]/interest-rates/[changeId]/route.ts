@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { badRequest, notFound } from "@/lib/server/api-error";
 import { invalidateCache } from "@/lib/server/redis";
+import { withClosedBooksKept } from "@/lib/accounting/closed-books";
 
 const UpdateSchema = z.object({
   // 金融機関から通知された、改定後の実際の月々返済額
@@ -32,7 +33,7 @@ export const PATCH = withApi({
     // より新しい適用日の改定がある場合、loans（＝現在値）は書き換えない
     const isLatest = !changes.some((c) => c.effectiveOn > target.effectiveOn);
 
-    const updated = await db.$transaction(async (tx) => {
+    const updated = await withClosedBooksKept(db, user.tenantId, async (tx) => {
       const change = await tx.loanInterestRateChange.update({
         where: { id: changeId },
         data: { monthlyPayment: body.monthlyPayment },

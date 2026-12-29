@@ -370,6 +370,31 @@ describe("ほかの画面・台帳の変更", () => {
     }
   });
 
+  it("決算書の印刷に使う値: 月別の仕入・減価償却費の計算・青色申告特別控除", async () => {
+    const first = await statements(Y1);
+    // 仕入は請求を受けた 12 月。期首（1 月）・期末（12 月）の棚卸高は入らない
+    expect([1, 12].map((m) => first.monthly[m].purchase)).toEqual([0, 80_000]);
+    expect([1, 12].map((m) => first.monthly[m].cogs)).toEqual([100_000, 80_000 - 150_000]);
+    const depreciation = (s: { depreciation: Record<string, unknown>[] }) =>
+      s.depreciation.map((r) => [r.name, r.rate, r.months, r.amount, r.closing]);
+    expect(depreciation(first)).toEqual([
+      ["PC", 0.25, 12, 120_000, 300_000],
+      ["車", 0.167, 3, 50_100, 1_149_900],
+    ]);
+    // 償却費の合計は、損益計算書の減価償却費と同じ
+    const second = await statements(Y2);
+    expect(second.pnl.expenseDeductible).toBe(
+      second.depreciation.reduce((s: number, r: { amount: number }) => s + r.amount, 0),
+    );
+
+    // 事業者情報が青色申告のときだけ。所得が上限で、赤字なら 0 円
+    expect(first.pnl.blueReturnDeduction).toBeNull();
+    await prisma.businessProfile.create({ data: { tenantId, blueReturn: true } });
+    expect((await statements(Y1)).pnl.blueReturnDeduction).toBe(298_400);
+    expect((await statements(Y2)).pnl.blueReturnDeduction).toBe(0);
+    await prisma.businessProfile.deleteMany({ where: { tenantId } });
+  });
+
   it("household の決算書は変わらず、個人事業主の形の貸借対照表を持たない", async () => {
     const home = await statements(Y1, "");
     expect(home.bs.sheet).toBeNull();
