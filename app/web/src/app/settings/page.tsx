@@ -11,7 +11,6 @@ import {
   FiscalPeriodSection,
   BusinessProfileSection,
 } from "@/components/settings/ProfileSections";
-import { TaxSettingsSection } from "@/components/settings/TaxSettingsSection";
 import { IncomeTaxRulesSection } from "@/components/settings/IncomeTaxRulesSection";
 import { SecuritySection } from "@/components/settings/SecuritySection";
 import { SsoSection } from "@/components/settings/SsoSection";
@@ -52,12 +51,7 @@ function SettingsContent() {
           <BusinessProfileSection />
         </>
       )}
-      {tab === "tax" && (
-        <>
-          <TaxSettingsSection />
-          <IncomeTaxRulesSection />
-        </>
-      )}
+      {tab === "tax" && <IncomeTaxRulesSection />}
       {tab === "accountNames" && <AccountNamesSection />}
       {tab === "security" && (
         <>

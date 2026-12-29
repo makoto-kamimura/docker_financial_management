@@ -5,7 +5,9 @@ import { actualRows } from "@/lib/ledger/actuals";
 import { actualWhere, scopedAmount, ScopeQuery } from "@/lib/ledger/scope";
 import { loadPlAdjustments } from "@/lib/accounting/book-postings-data";
 
-// GET /api/closing/etax?fiscalYear=&type=&scope= … e-Tax / eLTAX 向け XML 生成（accountant 以上）
+// GET /api/closing/etax?fiscalYear=&type=&scope= … 決算の数字の XML（accountant 以上）
+//   e-Tax の様式ではない独自の形で、消費税も売上に税率を掛けただけの概算。正式に対応するまで画面には出さない
+//   （README「14.4 e-Tax XML」）
 //   scope=business（個人事業主モード）は、決算書と同じ額（事業の分の実績と、売掛金・買掛金の発生・棚卸高）で作る
 export const GET = withApi({
   role: "accountant",

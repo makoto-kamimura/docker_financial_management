@@ -8,7 +8,7 @@ const TaxSettingSchema = z.object({
   simplifiedRate: z.number().nullable().optional(),
 });
 
-// GET /api/tax-settings?year= … 消費税設定（year 指定時は 1 件）
+// GET /api/tax-settings?year= … 消費税設定（year 指定時は 1 件）。画面には出していない（README「14.5 消費税」）
 export const GET = withApi({
   role: "viewer",
   querySchema: z.object({ year: z.coerce.number().int().optional() }),

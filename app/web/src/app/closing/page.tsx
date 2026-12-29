@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { useViewMode } from "@/lib/client/use-view-mode";
@@ -477,20 +477,7 @@ export default function ClosingPage() {
   // 対象年度は左のメニューで選ぶ（全画面で共通）
   const year = useFiscalYear();
   const [tab, setTab] = useState<"pnl" | "bs" | "trial" | "monthly" | "ratios">("pnl");
-  const [etaxOpen, setEtaxOpen] = useState(false);
-  const etaxRef = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
-
-  useEffect(() => {
-    if (!etaxOpen) return;
-    function close(e: MouseEvent) {
-      if (etaxRef.current && !etaxRef.current.contains(e.target as Node)) {
-        setEtaxOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [etaxOpen]);
 
   const scope = useActualsScope();
   const { data, isLoading } = useQuery<Statements>({
@@ -563,40 +550,6 @@ export default function ClosingPage() {
           >
             🏢 法人決算書類
           </button>
-          {/* e-Tax XML ダウンロード */}
-          <div className="relative" ref={etaxRef}>
-            <button
-              type="button"
-              onClick={() => setEtaxOpen((o) => !o)}
-              className="text-sm px-4 py-1.5 border border-emerald-300 rounded-lg hover:bg-emerald-50 text-emerald-700"
-            >
-              📤 e-Tax XML ▾
-            </button>
-            {etaxOpen && (
-              <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-20 min-w-max">
-                {(
-                  [
-                    { type: "blue_return", label: "青色申告決算書" },
-                    { type: "corporate", label: "法人税申告書" },
-                    { type: "consumption_tax", label: "消費税申告書" },
-                  ] as const
-                ).map(({ type, label }) => (
-                  <a
-                    key={type}
-                    href={withScope(
-                      `/api/closing/etax?fiscalYear=${year}&type=${type}`,
-                      scope ?? "household",
-                    )}
-                    download={`etax_${type}_${year}.xml`}
-                    onClick={() => setEtaxOpen(false)}
-                    className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 first:rounded-t-lg last:rounded-b-lg"
-                  >
-                    {label}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
           {!isClosed ? (
             <button
               type="button"

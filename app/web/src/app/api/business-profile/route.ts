@@ -35,7 +35,8 @@ export const PUT = withApi({
       openedOn: body.openedOn ? new Date(body.openedOn) : null,
       blueReturn: body.blueReturn ?? false,
       invoiceNumber: body.invoiceNumber ?? null,
-      taxationType: body.taxationType ?? "exempt",
+      // 課税方式は画面に出していない（README「14.5 消費税」）。省略したら、保存済みの値を変えない
+      taxationType: body.taxationType,
     };
 
     const profile = await db.businessProfile.upsert({

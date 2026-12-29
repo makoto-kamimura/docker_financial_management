@@ -1,4 +1,4 @@
-// 決算（web 版 /closing と同じ KPI・5 タブを閲覧のみで出す。決算確定・申告書類・e-Tax XML は web 版）。
+// 決算（web 版 /closing と同じ KPI・5 タブを閲覧のみで出す。決算確定・申告書類は web 版）。
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -197,10 +197,7 @@ export function ClosingScreen({ viewMode }: Props) {
         />
       }
     >
-      <Notice>
-        決算確定・申告書類の印刷・e-Tax XML の出力は Web
-        版から行ってください（モバイルでは閲覧のみ）。
-      </Notice>
+      <Notice>決算確定・申告書類の印刷は Web 版から行ってください（モバイルでは閲覧のみ）。</Notice>
       {error && <Notice tone="error">{error}</Notice>}
 
       {!data || !pnl || !bs ? (
