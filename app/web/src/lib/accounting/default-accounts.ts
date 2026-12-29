@@ -1,4 +1,5 @@
 import type { Prisma, AccountCategory } from "@prisma/client";
+import { BUSINESS_ACCOUNTS_SEED } from "./business-accounts";
 import { ACCOUNT_DISPLAY_NAMES } from "../../../prisma/account-display-names";
 
 /**
@@ -117,7 +118,7 @@ export const HOME_ACCOUNTS_SEED = [
 ] as const satisfies readonly { code: string; name: string; category: AccountCategory }[];
 
 /**
- * 指定テナントに家庭モードの既定勘定科目一式を登録する。
+ * 指定テナントに既定の勘定科目（家庭モードの科目と、帳簿の記帳に使う事業用の科目）を登録する。
  * 既に同じコードの科目が存在する場合は何もしない（ユーザーの編集を上書きしない）。
  * `db` には通常の PrismaClient、または `$transaction` 内の TransactionClient を渡せる。
  */
@@ -126,7 +127,7 @@ export async function seedDefaultAccountsForTenant(
   tenantId: number,
 ): Promise<number> {
   let created = 0;
-  for (const acc of HOME_ACCOUNTS_SEED) {
+  for (const acc of [...HOME_ACCOUNTS_SEED, ...BUSINESS_ACCOUNTS_SEED]) {
     const names = ACCOUNT_DISPLAY_NAMES[acc.code];
     const existing = await db.account.findUnique({
       where: { tenantId_code: { tenantId, code: acc.code } },

@@ -3,10 +3,10 @@ import { ApiError } from "@/lib/server/api-error";
 import { resolvePeriodForDate } from "@/lib/accounting/period";
 import { assertActualsPeriodsEditable } from "@/lib/budget/budget-lock";
 import { JOURNAL_DETAILS_INCLUDE, syncJournalToFinancialRecords } from "@/lib/accounting/journal";
+import { AP_ACCOUNT_CODE, AR_ACCOUNT_CODE } from "@/lib/accounting/business-accounts";
 
 // 売掛金・買掛金の発生・消込に使う既定科目コード
-export const AR_ACCOUNT_CODE = "1300"; // 売掛金
-export const AP_ACCOUNT_CODE = "3000"; // 買掛金
+export { AP_ACCOUNT_CODE, AR_ACCOUNT_CODE };
 export const DEFAULT_PAYMENT_ACCOUNT_CODE = "1100"; // 普通預金
 export const DEFAULT_RECEIVABLE_REVENUE_ACCOUNT_CODE = "4000"; // 売上高（売掛金発生の相手科目）
 export const DEFAULT_PAYABLE_EXPENSE_ACCOUNT_CODE = "5000"; // 仕入高（買掛金発生の相手科目）

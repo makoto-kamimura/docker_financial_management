@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withApi } from "@/lib/server/api-handler";
 import { zDate } from "@/lib/common/zod-helpers";
+import { badRequest } from "@/lib/server/api-error";
+import { DEPRECIATION_METHODS, depreciationUnsupportedReason } from "@/lib/accounting/depreciation";
 
 const FixedAssetSchema = z.object({
   name: z.string().min(1),
@@ -9,8 +11,7 @@ const FixedAssetSchema = z.object({
   acquiredOn: zDate,
   acquisitionCost: z.number().positive(),
   usefulLife: z.number().int().positive(),
-  method: z.string().default("straight"),
-  residualRate: z.number().default(0.1),
+  method: z.enum(DEPRECIATION_METHODS).default("straight"),
 });
 
 // GET /api/fixed-assets … 固定資産一覧（償却履歴付き）
@@ -26,11 +27,14 @@ export const GET = withApi({
   },
 });
 
-// POST /api/fixed-assets … 固定資産の登録（editor 以上）
+// POST /api/fixed-assets … 固定資産の登録（editor 以上）。償却を計算できない資産は登録の時点で断る
 export const POST = withApi({
   role: "editor",
   schema: FixedAssetSchema,
   handler: async ({ user, db, body }) => {
+    const reason = depreciationUnsupportedReason(body);
+    if (reason) throw badRequest(reason);
+
     const asset = await db.fixedAsset.create({
       data: {
         tenantId: user.tenantId,
@@ -40,7 +44,6 @@ export const POST = withApi({
         acquisitionCost: body.acquisitionCost,
         usefulLife: body.usefulLife,
         method: body.method,
-        residualRate: body.residualRate,
         bookValue: body.acquisitionCost,
       },
     });
